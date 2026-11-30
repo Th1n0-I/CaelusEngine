@@ -89,6 +89,50 @@ void drawBodyTree(const std::vector<Caelus::Body>& bodies, int index, int& follo
     ImGui::PopID();
 }
 
+void updateAtmoUBO(std::vector<Caelus::Body>& bodies, Caelus::Renderer& renderer, Caelus::Buffer& atmoBuffer, Caelus::UniformBuffer& atmosphereUBO, std::vector<Caelus::Textures::Texture>& atmoODLUTs, std::vector<Caelus::Textures::Texture>& atmoMultiscatterLUTs, std::vector<Caelus::Textures::Texture>& atmoGroundTransmittanceLUTs)
+{
+    ZoneScopedN("Atmos | LUT | UBO")
+
+    vkDeviceWaitIdle(renderer.context().device);
+
+    for (auto& tex : atmoODLUTs) renderer.destroyTexture(tex);
+    for (auto& tex : atmoGroundTransmittanceLUTs) renderer.destroyTexture(tex);
+    for (auto& tex : atmoMultiscatterLUTs) renderer.destroyTexture(tex);
+
+    atmoODLUTs.clear();
+    atmoMultiscatterLUTs.clear();
+    atmoGroundTransmittanceLUTs.clear();
+
+    Caelus::AtmoUboConsts consts{};
+
+    for (auto& body : bodies) {
+        if (!body.atmosphereParams) continue;
+        auto ODTex = Caelus::generateODLUT(256, 512, body.atmosphereParams.value(), renderer);
+        auto msTex = Caelus::generateMultiScatterLUT(32, 32, body.atmosphereParams.value(), renderer);
+        auto groundTex = Caelus::generateGroundTransmittanceLUT(256, body.atmosphereParams.value(), renderer);
+        body.atmosphereResourseIndex = atmoODLUTs.size();
+        atmoODLUTs.push_back(ODTex);
+        atmoMultiscatterLUTs.push_back(msTex);
+        atmoGroundTransmittanceLUTs.push_back(groundTex);
+
+        const auto& atmo = body.atmosphereParams.value();
+
+        Caelus::SingleAtmoParams params{};
+        params.atmosphereHeight = atmo.atmosphereHeight;
+        params.mieAbsorption = atmo.mieAbsorption;
+        params.MieBeta = atmo.mieBeta;
+        params.mieScaleHeight = atmo.mieScaleHeight;
+        params.mieG = atmo.mieG;
+        params.Radius = atmo.radius;
+        params.scaleHeight = atmo.rayleighScaleHeight;
+        params.Rayleigh = atmo.rayleighBeta;
+
+        consts.atmospheres[body.atmosphereResourseIndex] = params;
+    }
+
+    memcpy(atmoBuffer.mapped, &consts, sizeof(consts));
+}
+
 int main() {
     glfwInit();
 
@@ -192,17 +236,14 @@ int main() {
     std::vector<Caelus::Textures::Texture> atmoGroundTransmittanceLUTs;
 
     Caelus::Buffer atmoBuffer = renderer.createDynamicBuffer(sizeof(Caelus::AtmoUboConsts), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
-    
-    
+
     {
-        ZoneScopedN("Atmos | LUT | UBO")
-        
         VkDescriptorBufferInfo bufferInfo{
             .buffer = atmoBuffer.handle,
             .offset = 0,
             .range = sizeof(Caelus::AtmoUboConsts),
         };
-    
+
         VkWriteDescriptorSet descriptorSet{
             .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
             .pNext = nullptr,
@@ -213,38 +254,11 @@ int main() {
             .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
             .pBufferInfo = &bufferInfo,
         };
-    
+
         vkUpdateDescriptorSets(renderer.context().device, 1, &descriptorSet, 0, nullptr);
-
-        Caelus::AtmoUboConsts consts{};
-
-        for (auto& body : bodies) {
-            if (!body.atmosphereParams) continue;
-            auto ODTex = Caelus::generateODLUT(256, 512, body.atmosphereParams.value(), renderer);
-            auto msTex = Caelus::generateMultiScatterLUT(32, 32, body.atmosphereParams.value(), renderer);
-            auto groundTex = Caelus::generateGroundTransmittanceLUT(256, body.atmosphereParams.value(), renderer);
-            body.atmosphereResourseIndex = atmoODLUTs.size();
-            atmoODLUTs.push_back(ODTex);
-            atmoMultiscatterLUTs.push_back(msTex);
-            atmoGroundTransmittanceLUTs.push_back(groundTex);
-
-            const auto& atmo = body.atmosphereParams.value();
-
-            Caelus::SingleAtmoParams params{};
-            params.atmosphereHeight = atmo.atmosphereHeight;
-            params.mieAbsorption = atmo.mieAbsorption;
-            params.MieBeta = atmo.mieBeta;
-            params.mieScaleHeight = atmo.mieScaleHeight;
-            params.mieG = atmo.mieG;
-            params.Radius = atmo.radius;
-            params.scaleHeight = atmo.rayleighScaleHeight;
-            params.Rayleigh = atmo.rayleighBeta;
-
-            consts.atmospheres[body.atmosphereResourseIndex] = params;
-        }
-
-        memcpy(atmoBuffer.mapped, &consts, sizeof(consts));
     }
+    
+    updateAtmoUBO(bodies, renderer, atmoBuffer, atmosphereUBO, atmoODLUTs, atmoMultiscatterLUTs, atmoGroundTransmittanceLUTs);
     
     int followIndex = 3;
 
@@ -343,7 +357,7 @@ int main() {
         if (!io.WantCaptureMouse && io.MouseWheel != 0.0f) camera.GetDistance() *= pow(0.9, io.MouseWheel);
 
         
-        static bool drawAtmoInspector = false;
+        static bool drawAtmoInspector = false, updateAtmoValues = false;
         if (ImGui::BeginMainMenuBar()) {
             if (ImGui::BeginMenu("Renderer")) {
                 if (ImGui::BeginMenu("Clear Color")) {
@@ -383,8 +397,8 @@ int main() {
         }
         
         if (drawAtmoInspector) 
-            if (Caelus::DrawAtmoInspector(bodies[3].atmosphereParams.value())) {
-                
+            if (Caelus::DrawAtmoInspector(bodies)) {
+                updateAtmoValues = true;
             }
         
         if (ImGui::IsKeyPressed(ImGuiKey_Period, false)) {
@@ -492,16 +506,17 @@ int main() {
         }
 
         ImGui::Render();
-        
+
+        if (updateAtmoValues)
+        {
+            updateAtmoValues = false;
+            updateAtmoUBO(bodies, renderer, atmoBuffer, atmosphereUBO, atmoODLUTs, atmoMultiscatterLUTs, atmoGroundTransmittanceLUTs);
+        }
+
         const Vector3 sunRenderPos = toRenderSpace(bodies[0].worldPosition, camera.GetPosition());
 
         VkCommandBuffer cmd = renderer.beginFrame(clearColor);
         if (cmd == VK_NULL_HANDLE) continue;
-        
-        {
-            VkDescriptorSet descSet[1] = {atmosphereUBO.binding()};
-            vkCmdBindDescriptorSets(renderer.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, atmosphereShader.layout, 3, 1, descSet, 0, nullptr);
-        }
         
         memcpy(lineBuffer.mapped, lineVerts.data(), lineVerts.size() * sizeof(float));
 
@@ -641,6 +656,12 @@ int main() {
                 if (!body.atmosphereParams) continue;
                 auto& atmosphere = body.atmosphereParams.value();
                 auto renderPos = toRenderSpace(body.worldPosition, camera.GetPosition());
+
+
+                {
+                    VkDescriptorSet descSet[2] = {renderer.occluderBuffer().binding(), atmosphereUBO.binding()};
+                    vkCmdBindDescriptorSets(renderer.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, atmosphereShader.layout, 2, 2, descSet, 0, nullptr);
+                }
                 
                 Caelus::AtmosphereConstants atmoConsts{};
                 atmoConsts.BodyPosition = renderPos;                    atmoConsts.FOV = camera.GetFov();
@@ -669,9 +690,16 @@ int main() {
 
     vkDeviceWaitIdle(renderer.context().device);
 
-    // Clean everything up
+    // Clean everything
 
+    renderer.destroyTexture(whiteTexture);
+    renderer.destroyTexture(blackTexture);
     renderer.destroyTexture(starTexture);
+    for (auto& tex : textures) renderer.destroyTexture(tex);
+    for (auto& tex : atmoODLUTs) renderer.destroyTexture(tex);
+    for (auto& tex : atmoGroundTransmittanceLUTs) renderer.destroyTexture(tex);
+    for (auto& tex : atmoMultiscatterLUTs) renderer.destroyTexture(tex);
+
     renderer.destroyMesh(cubeMesh);
     renderer.destroyBuffer(lineBuffer);
 

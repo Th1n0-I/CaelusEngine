@@ -356,6 +356,7 @@ namespace Caelus {
         vkDestroySampler(m_context.device, tex.sampler, nullptr);
         vkDestroyImageView(m_context.device, tex.view, nullptr);
         vkDestroyImage(m_context.device, tex.image, nullptr);
+        vkFreeDescriptorSets(m_context.device, m_descriptorPool, 1, &tex.descriptorSet);
         vkFreeMemory(m_context.device, tex.memory, nullptr);
         tex = {};
     }
@@ -544,6 +545,7 @@ namespace Caelus {
 
         VkDescriptorPoolCreateInfo descriptorPoolInfo{
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+            .flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
             .maxSets = 64,
             .poolSizeCount = 2,
             .pPoolSizes = poolSizes,

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Renderer.h"
+#include "../Simulation/Body.h"
 
 using namespace Caelus::Math; 
 
@@ -216,54 +217,70 @@ namespace Caelus {
         }
         return renderer.createTexture(data.data(), width, 1, VK_FORMAT_R32G32B32A32_SFLOAT, 16, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
     }
+
+    bool drawColorPicker(char label, Vector3& value)
+    {
+        bool valuesChanged = false;
+        ImGui::PushID(label);
+        float intensity = value.length();
+        static Vector3 tint = value / intensity;
+        ImGui::ColorEdit3(&label, &tint.x);
+        if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
+        ImGui::DragFloat("Intensity", &intensity);
+        if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
+
+        value = normalize(tint) * intensity;
+        ImGui::PopID();
+        return valuesChanged;
+    }
     
-    bool DrawAtmoInspector(AtmosphereParams& params) {
+    bool DrawAtmoInspector(std::vector<Body>& bodies) {
+        auto& params = bodies[3].atmosphereParams.value();
         bool valuesChanged = false;
         ImGui::Begin("Atmosphere Inspector");
-        if (ImGui::DragFloat("Radius", &params.radius)) valuesChanged = true;
-        if (ImGui::DragFloat("Atmosphere Height", &params.atmosphereHeight)) valuesChanged = true;
+        ImGui::DragFloat("Radius", &params.radius);
+        if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
+        ImGui::DragFloat("Atmosphere Height", &params.atmosphereHeight);
+        if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
         if (ImGui::CollapsingHeader("Rayleigh")) {
             ImGui::PushID("Rayleigh");
             
             if (ImGui::DragFloat("Scale Height", &params.rayleighScaleHeight)) valuesChanged = true;
-            {
-                ImGui::PushID("Beta");
-                float intensity = params.rayleighBeta.length();
-                Vector3 tint = params.rayleighBeta / intensity;
-                
-                if (ImGui::ColorEdit3("Rayleigh Beta", &tint.x)) valuesChanged = true; 
-                if (ImGui::DragFloat("Intensity", &intensity)) valuesChanged = true;
-                
-                params.rayleighBeta = normalize(tint) * intensity;
-                ImGui::PopID();
-            }
+            drawColorPicker("Rayleigh Beta", &params.rayleighBeta);
             
             ImGui::PopID();
         }
         if (ImGui::CollapsingHeader("Mie")) {
             ImGui::PushID("Mie");
             
-            if (ImGui::DragFloat("Mie Scale Height", &params.mieScaleHeight)) valuesChanged = true;
-            if (ImGui::DragFloat("Mie G", &params.mieG)) valuesChanged = true;
+            ImGui::DragFloat("Mie Scale Height", &params.mieScaleHeight);
+            if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
+            ImGui::DragFloat("Mie G", &params.mieG);
+            if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
             
             {
                 ImGui::PushID("Beta");
                 float intensity = params.mieBeta.length();
-                Vector3 tint = params.mieBeta / intensity;
+                static Vector3 tint = params.mieBeta / intensity;
                 
-                if (ImGui::ColorEdit3("Mie Beta", &tint.x)) valuesChanged = true;
-                if (ImGui::DragFloat("Intensity", &intensity)) valuesChanged = true;
+                ImGui::ColorEdit3("Mie Beta", &tint.x);
+                if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
+                ImGui::DragFloat("Intensity", &intensity);
+                if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
                 
                 params.mieBeta = normalize(tint) * intensity;
                 ImGui::PopID();
             }
             {
                 ImGui::PushID("Absorption");
-                float intensity = params.mieAbsorption.length();
-                Vector3 tint = params.mieAbsorption / intensity;
+                float intensity;
+                = params.mieAbsorption.length();
+                static Vector3 tint = params.mieAbsorption / intensity;
                 
-                if (ImGui::ColorEdit3("Mie Absorption", &tint.x)) valuesChanged = true;
-                if (ImGui::DragFloat("Intensity", &intensity)) valuesChanged = true;
+                ImGui::ColorEdit3("Mie Absorption", &tint.x);
+                if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
+                ImGui::DragFloat("Intensity", &intensity);
+                if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
                 
                 params.mieAbsorption = normalize(tint) * intensity;
                 ImGui::PopID();
@@ -271,6 +288,7 @@ namespace Caelus {
             ImGui::PopID();
         }
         ImGui::End();
+
         return valuesChanged;
     }
 } // Caelus

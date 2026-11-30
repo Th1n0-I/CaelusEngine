@@ -9,6 +9,8 @@
 #include "../Math/Math.h"
 
 namespace Caelus {
+    struct Body;
+
     struct AtmosphereParams {
         float radius = 0;
         float atmosphereHeight = 0;
@@ -49,7 +51,7 @@ namespace Caelus {
     Textures::Texture generateMultiScatterLUT(int width, int height, AtmosphereParams& params, Renderer& renderer);
     Textures::Texture generateGroundTransmittanceLUT(int width, AtmosphereParams& params, Renderer& renderer);
     
-    bool DrawAtmoInspector(AtmosphereParams& params);
+    bool DrawAtmoInspector(std::vector<Body>& bodies);
 } // Caelus
 
 #endif //CAELUSENGINE_ATMOSPHERE_H
