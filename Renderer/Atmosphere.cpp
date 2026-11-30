@@ -43,15 +43,16 @@ namespace Caelus {
         return {std::min(t1, t2), std::max(t1, t2)};
     }
 
-    static Vector2 densityAtPoint(float height, AtmosphereParams& params){
+    static Vector3 densityAtPoint(float height, AtmosphereParams& params){
         float rayleighHeight01 = height / params.rayleighScaleHeight;
         float mieHeight01 = height / params.mieScaleHeight;
         float rayleighDensity = expf(-std::max(rayleighHeight01, 0.0f));
         float mieDensity = expf(-std::max(mieHeight01, 0.0f));
-        return {rayleighDensity, mieDensity} ;
+        float ozoneDensity = std::max(0.0f, 1 - std::abs(height - params.ozoneAltitude) / params.ozoneHalfWidth);
+        return {rayleighDensity, mieDensity, ozoneDensity} ;
     }
 
-    static Vector2 GetOpticalDepth(float height, float cosine, AtmosphereParams& params) {
+    static Vector3 GetOpticalDepth(float height, float cosine, AtmosphereParams& params) {
         Vector3 startPos = {0, height + params.radius, 0};
         Vector3 direction = normalize(Vector3{sqrtf(1 - cosine * cosine), cosine, 0}) ;
     
@@ -63,33 +64,37 @@ namespace Caelus {
         float stepSize = exit / 256;
         float rayleighOpticalDepth = 0;
         float mieOpticalDepth = 0;
+        float ozoneOpticalDepth = 0;
         
         startPos += direction * stepSize * 0.5;
     
         for(int i = 0; i < 256; i++){
-            Vector2 localDensity = densityAtPoint(startPos.length() - params.radius, params);
+            Vector3 localDensity = densityAtPoint(startPos.length() - params.radius, params);
             rayleighOpticalDepth += localDensity.x * stepSize;
             mieOpticalDepth += localDensity.y * stepSize;
+            ozoneOpticalDepth += localDensity.z * stepSize;
             startPos += direction * stepSize;
         }
-        return {rayleighOpticalDepth, mieOpticalDepth} ;
+        return {rayleighOpticalDepth, mieOpticalDepth, ozoneOpticalDepth} ;
     }
 
     static std::vector<float> generateODData(int width, int height, AtmosphereParams& params) {
         std::vector<float> data;
-        data.reserve(width * height * 2);
-        data.resize(width * height * 2);
-        params.m_data.reserve(width * height * 2);
-        params.m_data.resize(width * height * 2);
+        data.reserve(width * height * 4);
+        data.resize(width * height * 4);
+        params.m_data.reserve(width * height * 4);
+        params.m_data.resize(width * height * 4);
         params.m_height = height;
         params.m_width = width;
         for (int w = 0; w < width; w++) {
             for (int h = 0; h < height; h++) {
                 float altitude = (w + 0.5) / width * params.atmosphereHeight;
                 float cos = (h + 0.5) / height * 2 - 1;
-                Vector2 value = GetOpticalDepth(altitude, cos, params);
-                data[(w + h * width) * 2] = value.x;
-                data[(w + h * width) * 2+ 1] = value.y;
+                Vector3 value = GetOpticalDepth(altitude, cos, params);
+                data[(w + h * width) * 4] = value.x;
+                data[(w + h * width) * 4 + 1] = value.y;
+                data[(w + h * width) * 4 + 2] = value.z;
+                data[(w + h * width) * 4 + 3] = 0;
             }
         }
         params.m_data = data;
@@ -98,17 +103,17 @@ namespace Caelus {
 
     Textures::Texture generateODLUT(int width, int height, AtmosphereParams& params, Renderer& renderer) {
         const std::vector<float> data = generateODData(width, height, params);
-        return renderer.createTexture(data.data(), width, height, VK_FORMAT_R32G32_SFLOAT, 8, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+        return renderer.createTexture(data.data(), width, height, VK_FORMAT_R32G32B32A32_SFLOAT, 16, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
     }
     
-    Vector2 sampleODLUT(float alt, float cosine, AtmosphereParams& params) {
+    Vector3 sampleODLUT(float alt, float cosine, AtmosphereParams& params) {
         float w = (alt / params.atmosphereHeight) * params.m_width - 0.5;
         float h = (cosine + 1) / 2 * params.m_height - 0.5;
         
         int iw = std::clamp((int)round(w), 0, params.m_width - 1);
         int ih = std::clamp((int)round(h), 0, params.m_height - 1);
         
-        return {params.m_data[(iw + ih * params.m_width) * 2], params.m_data[(iw + ih * params.m_width) * 2 + 1]};
+        return {params.m_data[(iw + ih * params.m_width) * 4], params.m_data[(iw + ih * params.m_width) * 4 + 1], params.m_data[(iw + ih * params.m_width) * 4 + 2]};
     }
 
     multiScatter getRayScatter(float height, float cosine, Vector3 direction, AtmosphereParams& params)
@@ -128,17 +133,17 @@ namespace Caelus {
         float stepSize = rayLength / 32;
         startPos -= direction * stepSize * 0.5;
         
-        Vector2 viewOpticalDepth{};
+        Vector3 viewOpticalDepth{};
         Vector3 f{};
         Vector3 L{};
         for (int i = 0; i < 32; i++)
         {
             startPos += direction * stepSize;
             float alt = startPos.length() - params.radius;
-            Vector2 localDensity = densityAtPoint(alt, params);
+            Vector3 localDensity = densityAtPoint(alt, params);
             
             viewOpticalDepth += localDensity * stepSize;
-            Vector3 transmittance = exp(-(params.rayleighBeta * viewOpticalDepth.x + (params.mieAbsorption + params.mieBeta) * viewOpticalDepth.y));
+            Vector3 transmittance = exp(-(params.rayleighBeta * viewOpticalDepth.x + (params.mieAbsorption + params.mieBeta) * viewOpticalDepth.y + params.ozoneAbsorption * viewOpticalDepth.z));
             Vector3 scatter = params.rayleighBeta * localDensity.x + params.mieBeta * localDensity.y;
             f += scatter * transmittance * stepSize;
             
@@ -146,8 +151,8 @@ namespace Caelus {
             if (shadowCheck.y > 0) continue;
             
             float sunCosine = dot(normalize(startPos), sunDir);
-            Vector2 sunOD = sampleODLUT(alt, sunCosine, params);
-            Vector3 TSun = exp(-(params.rayleighBeta * sunOD.x + (params.mieAbsorption + params.mieBeta) * sunOD.y));
+            Vector3 sunOD = sampleODLUT(alt, sunCosine, params);
+            Vector3 TSun = exp(-(params.rayleighBeta * sunOD.x + (params.mieAbsorption + params.mieBeta) * sunOD.y + params.ozoneAbsorption * sunOD.z));
             
             L += scatter * transmittance * TSun * stepSize / (std::numbers::pi * 4);
         }
@@ -208,8 +213,8 @@ namespace Caelus {
         data.resize(width * 4);
         for (int w = 0; w < width; w++) {
             float cos = (w + 0.5) / width * 2 - 1;
-            Vector2 od = sampleODLUT(0, cos, params);
-            Vector3 T = exp(-(params.rayleighBeta * od.x + (params.mieAbsorption + params.mieBeta) * od.y));
+            Vector3 od = sampleODLUT(0, cos, params);
+            Vector3 T = exp(-(params.rayleighBeta * od.x + (params.mieAbsorption + params.mieBeta) * od.y + params.ozoneAbsorption * od.z));
             data[w * 4 + 0] = T.x;
             data[w * 4 + 1] = T.y;
             data[w * 4 + 2] = T.z;
@@ -218,15 +223,15 @@ namespace Caelus {
         return renderer.createTexture(data.data(), width, 1, VK_FORMAT_R32G32B32A32_SFLOAT, 16, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
     }
 
-    bool drawColorPicker(char label, Vector3& value)
+    bool drawColorPicker(const char* label, Vector3& value)
     {
         bool valuesChanged = false;
         ImGui::PushID(label);
         float intensity = value.length();
-        static Vector3 tint = value / intensity;
-        ImGui::ColorEdit3(&label, &tint.x);
+        Vector3 tint = value / std::max(intensity, 1e-10f);
+        ImGui::ColorEdit3(label, &tint.x);
         if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
-        ImGui::DragFloat("Intensity", &intensity);
+        ImGui::DragFloat("Intensity", &intensity, 1e-6, 1e-10f, 1, "%e");
         if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
 
         value = normalize(tint) * intensity;
@@ -246,7 +251,7 @@ namespace Caelus {
             ImGui::PushID("Rayleigh");
             
             if (ImGui::DragFloat("Scale Height", &params.rayleighScaleHeight)) valuesChanged = true;
-            drawColorPicker("Rayleigh Beta", &params.rayleighBeta);
+            if (drawColorPicker("Rayleigh Beta", params.rayleighBeta)) valuesChanged = true;
             
             ImGui::PopID();
         }
@@ -258,33 +263,21 @@ namespace Caelus {
             ImGui::DragFloat("Mie G", &params.mieG);
             if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
             
-            {
-                ImGui::PushID("Beta");
-                float intensity = params.mieBeta.length();
-                static Vector3 tint = params.mieBeta / intensity;
-                
-                ImGui::ColorEdit3("Mie Beta", &tint.x);
-                if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
-                ImGui::DragFloat("Intensity", &intensity);
-                if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
-                
-                params.mieBeta = normalize(tint) * intensity;
-                ImGui::PopID();
-            }
-            {
-                ImGui::PushID("Absorption");
-                float intensity;
-                = params.mieAbsorption.length();
-                static Vector3 tint = params.mieAbsorption / intensity;
-                
-                ImGui::ColorEdit3("Mie Absorption", &tint.x);
-                if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
-                ImGui::DragFloat("Intensity", &intensity);
-                if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
-                
-                params.mieAbsorption = normalize(tint) * intensity;
-                ImGui::PopID();
-            }
+            if (drawColorPicker("Mie Beta", params.mieBeta)) valuesChanged = true;
+            if (drawColorPicker("Mie Absorption", params.mieAbsorption)) valuesChanged = true;
+            ImGui::PopID();
+        }
+        if (ImGui::CollapsingHeader("Ozone")) {
+            ImGui::PushID("Ozone");
+            
+            ImGui::DragFloat("Altitude", &params.ozoneAltitude);
+            if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
+            
+            ImGui::DragFloat("Half-Width", &params.ozoneHalfWidth);
+            if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
+            
+            if (drawColorPicker("Absorption", params.ozoneAbsorption)) valuesChanged = true;
+            
             ImGui::PopID();
         }
         ImGui::End();

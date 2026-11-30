@@ -16,9 +16,11 @@ struct singleAtmoParams{
     vec3 Rayleigh; float Radius;
     vec3 MieBeta; float mieG;
     vec3 mieAbsorption; float mieScaleHeight;
+    vec3 ozoneAbsorption; float ozoneAlt;
+    float ozoneHalfWidth;
     float atmosphereHeight;
     float scaleHeight;
-    vec2 padding;
+    float padding;
 };
 
 layout(set = 3, binding = 0) uniform Atmo{
@@ -78,7 +80,7 @@ vec2 getDoubleSphereIntersect(vec2 big, vec2 small){
     }
 }
 
-vec2 densityAtPoint(vec3 point){
+vec3 densityAtPoint(vec3 point){
     singleAtmoParams currentAtmo = atmo.atmos[pc.indx];
 
     float heightAboveSurface = distance(point, pc.BodyPosition) - currentAtmo.Radius;
@@ -86,7 +88,8 @@ vec2 densityAtPoint(vec3 point){
     float mieHeight01 = heightAboveSurface / currentAtmo.mieScaleHeight;
     float localDensity = exp(-height01);
     float mieLocalDensity = exp(-mieHeight01);
-    return vec2(localDensity, mieLocalDensity);
+    float ozoneLocalDensity = max(0, 1 - abs(heightAboveSurface - currentAtmo.ozoneAlt) / currentAtmo.ozoneHalfWidth);
+    return vec3(localDensity, mieLocalDensity, ozoneLocalDensity);
 }
 
 float phaseRayleigh(float cosTheta){
@@ -122,22 +125,22 @@ void main(){
     vec3 inScatteredM = vec3(0);
     vec3 inScatteredMS = vec3(0);
     float sumTransmittance = 1;
-    vec2 viewRayOpticalDepth = vec2(0);
+    vec3 viewRayOpticalDepth = vec3(0);
     
     for(int i = 0; i < 64; i++){
         // Position and direction to sun
         vec3 pos = raydir * (i * stepSize + Intersect.x + stepSize / 2);
         vec3 sunDir = normalize(pc.SunPos - pos);
         
-        vec2 localDensity = densityAtPoint(pos);
+        vec3 localDensity = densityAtPoint(pos);
         
-        vec3 sigmaT = currentAtmo.Rayleigh * localDensity.x + mieExtinction * localDensity.y;
+        vec3 sigmaT = currentAtmo.Rayleigh * localDensity.x + mieExtinction * localDensity.y + currentAtmo.ozoneAbsorption * localDensity.z;
         vec3 stepLen = (1.0 - exp(-sigmaT * stepSize)) / max(sigmaT, vec3(1e-8));
         
         vec2 LUTuv = vec2((distance(pos, pc.BodyPosition) - currentAtmo.Radius) / currentAtmo.atmosphereHeight, dot(normalize(pos - pc.BodyPosition), sunDir) * 0.5 + 0.5);
         vec3 multiscatter = textureLod(multiscatterLUT, LUTuv, 0.0).rgb;
         
-        vec3 viewTransmittance = exp(-(currentAtmo.Rayleigh * viewRayOpticalDepth.x + mieExtinction * viewRayOpticalDepth.y));
+        vec3 viewTransmittance = exp(-(currentAtmo.Rayleigh * viewRayOpticalDepth.x + mieExtinction * viewRayOpticalDepth.y + currentAtmo.ozoneAbsorption * viewRayOpticalDepth.z));
         vec3 scattering = currentAtmo.Rayleigh * localDensity.x + currentAtmo.MieBeta * localDensity.y;
         
         float eclipseTerm = getEclipseShadowAmount(pos);
@@ -152,10 +155,10 @@ void main(){
         if(sunInnerIntersect != vec2(0,0) && sunInnerIntersect.x >= 0) continue;
         
         //LUT
-        vec2 sunOD = textureLod(sunRayLUT, LUTuv, 0.0).rg;
+        vec3 sunOD = textureLod(sunRayLUT, LUTuv, 0.0).rgb;
         
         //How much light gets absorbed.
-        vec3 sunTransmittance = exp(-(currentAtmo.Rayleigh * sunOD.r + mieExtinction * sunOD.g)) * eclipseTerm;
+        vec3 sunTransmittance = exp(-(currentAtmo.Rayleigh * sunOD.r + mieExtinction * sunOD.g + currentAtmo.ozoneAbsorption * sunOD.b)) * eclipseTerm;
         vec3 transmittance = viewTransmittance * sunTransmittance;
         
         if(isnan(sumTransmittance) || isinf(sumTransmittance)){

@@ -17,9 +17,12 @@ namespace Caelus {
         float rayleighScaleHeight = 0;
         float mieScaleHeight = 0;
         float mieG = 0;
+        float ozoneAltitude = 0;
+        float ozoneHalfWidth = 0;
         Math::Vector3 rayleighBeta = Math::Vector3(0, 0, 0);
         Math::Vector3 mieBeta = Math::Vector3(0, 0, 0);
         Math::Vector3 mieAbsorption = Math::Vector3(0, 0, 0);
+        Math::Vector3 ozoneAbsorption = Math::Vector3(0, 0, 0);
         std::vector<float> m_data;
         int m_width;
         int m_height;
@@ -30,9 +33,11 @@ namespace Caelus {
         Math::Vector3 Rayleigh; float Radius;
         Math::Vector3 MieBeta; float mieG;
         Math::Vector3 mieAbsorption; float mieScaleHeight;
+        Math::Vector3 ozoneAbsorption; float ozoneAltitude;
+        float ozoneHalfWidth;
         float atmosphereHeight;
         float scaleHeight;
-        float padding[2];
+        float padding;
     };
 
     struct AtmoUboConsts

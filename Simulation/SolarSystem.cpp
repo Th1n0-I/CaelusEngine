@@ -87,10 +87,13 @@ namespace Caelus {
             .atmosphereHeight = 100000,
             .rayleighScaleHeight = 8000,
             .mieScaleHeight = 1200,
-            .mieG = 0.76,
+            .mieG = 0.8,
+            .ozoneAltitude = 25000,
+            .ozoneHalfWidth = 15000,
             .rayleighBeta = {5.8e-6, 13.5e-6, 33.1e-6},
-            .mieBeta = {21e-6, 21e-6, 21e-6},
-            .mieAbsorption = {2.3e-6, 2.3e-6, 2.3e-6},
+            .mieBeta = {3.9e-6, 3.9e-6, 3.9e-6},
+            .mieAbsorption = {0.444e-6, 0.444e-6, 0.444e-6},
+            .ozoneAbsorption = { 0.650e-6, 1.881e-6, 0.085e-6 }
         };
 
         // ---- index 5

@@ -126,6 +126,9 @@ void updateAtmoUBO(std::vector<Caelus::Body>& bodies, Caelus::Renderer& renderer
         params.Radius = atmo.radius;
         params.scaleHeight = atmo.rayleighScaleHeight;
         params.Rayleigh = atmo.rayleighBeta;
+        params.ozoneAbsorption = atmo.ozoneAbsorption;
+        params.ozoneAltitude = atmo.ozoneAltitude;
+        params.ozoneHalfWidth = atmo.ozoneHalfWidth;
 
         consts.atmospheres[body.atmosphereResourseIndex] = params;
     }
@@ -439,7 +442,7 @@ int main() {
                 else body.worldPosition = bodies[body.parent].worldPosition + body.localPosition;
             }
 
-            camera.Follow(bodies[followIndex].worldPosition + WorldPos{ bodies[followIndex].radius + 1000, 0, 0});
+            camera.Follow(bodies[followIndex].worldPosition + WorldPos{ bodies[followIndex].radius + 2, 0, 0});
         }
         const float aspect = static_cast<float>(renderer.swapChain().extent.width)
             / static_cast<float>(renderer.swapChain().extent.height);
