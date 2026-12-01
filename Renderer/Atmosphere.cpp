@@ -48,7 +48,8 @@ namespace Caelus {
         float mieHeight01 = height / params.mieScaleHeight;
         float rayleighDensity = expf(-std::max(rayleighHeight01, 0.0f));
         float mieDensity = expf(-std::max(mieHeight01, 0.0f));
-        float ozoneDensity = std::max(0.0f, 1 - std::abs(height - params.ozoneAltitude) / params.ozoneHalfWidth);
+        float ozoneDensity = 0;
+        if (params.ozoneHalfWidth != 0) ozoneDensity = std::max(0.0f, 1 - std::abs(height - params.ozoneAltitude) / params.ozoneHalfWidth);
         return {rayleighDensity, mieDensity, ozoneDensity} ;
     }
 
@@ -240,9 +241,27 @@ namespace Caelus {
     }
     
     bool DrawAtmoInspector(std::vector<Body>& bodies) {
-        auto& params = bodies[3].atmosphereParams.value();
-        bool valuesChanged = false;
         ImGui::Begin("Atmosphere Inspector");
+        static int chosenBody = 3;
+        
+        if (ImGui::BeginCombo(" ", bodies[chosenBody].name.c_str())) {
+            
+            for (int i = 0; i < bodies.size(); i++) {
+                if (!bodies[i].atmosphereParams) continue;
+                if (i == chosenBody) continue;
+                if (ImGui::Selectable(bodies[i].name.c_str())) {
+                    chosenBody = i;
+                }
+            }
+            
+            ImGui::EndCombo();
+        }
+        
+        ImGui::Separator();
+        
+        auto& params = bodies[chosenBody].atmosphereParams.value();
+        bool valuesChanged = false;
+        
         ImGui::DragFloat("Radius", &params.radius);
         if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
         ImGui::DragFloat("Atmosphere Height", &params.atmosphereHeight);
@@ -260,7 +279,8 @@ namespace Caelus {
             
             ImGui::DragFloat("Mie Scale Height", &params.mieScaleHeight);
             if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
-            ImGui::DragFloat("Mie G", &params.mieG);
+            
+            ImGui::DragFloat3("Mie Phase", &params.mieG.x, 0.01, -1, 1);
             if (ImGui::IsItemDeactivatedAfterEdit()) valuesChanged = true;
             
             if (drawColorPicker("Mie Beta", params.mieBeta)) valuesChanged = true;

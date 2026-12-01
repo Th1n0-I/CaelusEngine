@@ -108,7 +108,7 @@ void updateAtmoUBO(std::vector<Caelus::Body>& bodies, Caelus::Renderer& renderer
     for (auto& body : bodies) {
         if (!body.atmosphereParams) continue;
         auto ODTex = Caelus::generateODLUT(256, 512, body.atmosphereParams.value(), renderer);
-        auto msTex = Caelus::generateMultiScatterLUT(32, 32, body.atmosphereParams.value(), renderer);
+        auto msTex = Caelus::generateMultiScatterLUT(64, 64, body.atmosphereParams.value(), renderer);
         auto groundTex = Caelus::generateGroundTransmittanceLUT(256, body.atmosphereParams.value(), renderer);
         body.atmosphereResourseIndex = atmoODLUTs.size();
         atmoODLUTs.push_back(ODTex);

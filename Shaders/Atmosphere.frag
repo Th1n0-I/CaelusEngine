@@ -15,13 +15,14 @@ layout(push_constant) uniform Consts{
 
 struct singleAtmoParams{
     vec3 Rayleigh; float Radius;
-    vec3 MieBeta; float mieG;
+    vec3 MieBeta; float ozoneHalfWidth;
     vec3 mieAbsorption; float mieScaleHeight;
     vec3 ozoneAbsorption; float ozoneAlt;
-    float ozoneHalfWidth;
-    float atmosphereHeight;
+    vec3 mieG; float atmosphereHeight;
     float scaleHeight;
-    float padding;
+    float padding0;
+    float padding1;
+    float padding2;
 };
 
 layout(set = 3, binding = 0) uniform Atmo{
@@ -98,8 +99,11 @@ float phaseRayleigh(float cosTheta){
     return 3.0 / (16.0 * 3.1415926535) * (1.0 + cosTheta * cosTheta);
 }
 
-float henyeyGreenstein(float cosTheta, float g){
-    return (1.0 / (4.0 * 3.1415926535)) * ((1 - g * g) / pow(1.0 + g * g - 2.0 * g * cosTheta, 1.5));
+vec3 henyeyGreenstein(float cosTheta, vec3 g){
+    float x = (1.0 / (4.0 * 3.1415926535)) * ((1 - g.x * g.x) / pow(1.0 + g.x * g.x - 2.0 * g.x * cosTheta, 1.5));
+    float y = (1.0 / (4.0 * 3.1415926535)) * ((1 - g.y * g.y) / pow(1.0 + g.y * g.y - 2.0 * g.y * cosTheta, 1.5));
+    float z = (1.0 / (4.0 * 3.1415926535)) * ((1 - g.z * g.z) / pow(1.0 + g.z * g.z - 2.0 * g.z * cosTheta, 1.5));
+    return vec3(x, y, z);
 }
 
 float avg(vec3 v){
@@ -125,7 +129,16 @@ void main(){
     vec2 Intersect = getDoubleSphereIntersect(outerIntersect, innerIntersect);
     if(Intersect == vec2(0, 0)) return;
     
-    float stepSize = (Intersect.y - Intersect.x) / 64;
+    float tc = clamp(dot(pc.BodyPosition, raydir), Intersect.x, Intersect.y);
+    float a = tc - Intersect.x;
+    float b = Intersect.y - tc;
+    
+    int stepCount = 16;
+    
+    int nA = int(stepCount * a / (a + b));
+    
+    float rayLength = Intersect.y - Intersect.x;
+    float stepSize = (Intersect.y - Intersect.x) / stepCount;
     
     //-Fields-//
     vec3 inScatteredR = vec3(0);
@@ -133,15 +146,28 @@ void main(){
     vec3 inScatteredMS = vec3(0);
     vec3 viewRayOpticalDepth = vec3(0);
     
-    for(int i = 0; i < 64; i++){
+    for(int i = 0; i < stepCount; i++){
         // Position and direction to sun
-        vec3 pos = raydir * (i * stepSize + Intersect.x + IGN(gl_FragCoord.xy) * stepSize);
+        float t0, t1;
+        if(i < nA){
+            float u0 = float(i) / nA, u1 = float(i + 1) / nA;
+            t0 = tc - a * pow(1 - u0, 2.0);
+            t1 = tc - a * pow(1 - u1, 2.0);
+        } else {
+            float nB = float(stepCount - nA);
+            float u0 = float(i - nA) / nB, u1 = float(i - (nA - 1)) / nB;
+            t0 = tc + b * pow(u0, 2.0);
+            t1 = tc + b * pow(u1, 2.0);
+        }
+        float ds = t1 - t0;
+        
+        vec3 pos = raydir * (0.5 * (t0 + t1));
         vec3 sunDir = normalize(pc.SunPos - pos);
         
         vec3 localDensity = densityAtPoint(pos);
         
         vec3 sigmaT = currentAtmo.Rayleigh * localDensity.x + mieExtinction * localDensity.y + currentAtmo.ozoneAbsorption * localDensity.z;
-        vec3 stepLen = (1.0 - exp(-sigmaT * stepSize)) / max(sigmaT, vec3(1e-8));
+        vec3 stepLen = (1.0 - exp(-sigmaT * ds)) / max(sigmaT, vec3(1e-8));
         
         vec2 LUTuv = vec2((distance(pos, pc.BodyPosition) - currentAtmo.Radius) / currentAtmo.atmosphereHeight, dot(normalize(pos - pc.BodyPosition), sunDir) * 0.5 + 0.5);
         vec3 multiscatter = textureLod(multiscatterLUT, LUTuv, 0.0).rgb;
@@ -153,7 +179,7 @@ void main(){
         
         inScatteredMS += scattering * viewTransmittance * multiscatter * stepLen * eclipseTerm;
 
-        viewRayOpticalDepth += localDensity * stepSize;
+        viewRayOpticalDepth += localDensity * ds;
         
         // Early skip on shadowed
         vec2 sunInnerIntersect = raySphereIntersect(sunDir, pos, currentAtmo.Radius);
@@ -172,7 +198,7 @@ void main(){
     
     float cosTheta = dot(raydir, normalize(pc.SunPos));
     float phaseR = phaseRayleigh(cosTheta);
-    float phaseM = henyeyGreenstein(cosTheta, currentAtmo.mieG);
+    vec3 phaseM = henyeyGreenstein(cosTheta, currentAtmo.mieG);
     vec3 rayleigh = inScatteredR * phaseR * currentAtmo.Rayleigh * pc.E;
     vec3 mie = inScatteredM * phaseM * currentAtmo.MieBeta * pc.E;
     vec3 multi = inScatteredMS * pc.E;

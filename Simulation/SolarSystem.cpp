@@ -64,6 +64,16 @@ namespace Caelus {
         venus.texturePath = ASSETS_DIR "/Textures/8k_venus_surface.jpg";
         venus.axialTilt = 177.36 * deg; // tilted almost upside down, which makes it spin backwards (retrograde)
         venus.rotationalPeriod = 5832.5 * hour; // ~243 days, longer than its year
+        venus.atmosphereParams = {
+            .radius = venus.radius,
+            .atmosphereHeight = 100000,
+            .rayleighScaleHeight = 15700,
+            .mieScaleHeight = 4500,
+            .mieG = {0.7, 0.7, 0.7},
+            .rayleighBeta = {0.49e-3, 1.15e-3, 2.8e-3},
+            .mieBeta = {4e-5, 4e-5, 4e-5},
+            .mieAbsorption = {0, 0.1e-5, 0.4e-5},
+        };
 
         // ---- index 3
         Caelus::Body earth;
@@ -87,7 +97,7 @@ namespace Caelus {
             .atmosphereHeight = 100000,
             .rayleighScaleHeight = 8000,
             .mieScaleHeight = 1200,
-            .mieG = 0.8,
+            .mieG = {0.8, 0.8, 0.8},
             .ozoneAltitude = 25000,
             .ozoneHalfWidth = 15000,
             .rayleighBeta = {5.8e-6, 13.5e-6, 33.1e-6},
@@ -113,6 +123,16 @@ namespace Caelus {
         mars.texturePath = ASSETS_DIR "/Textures/8k_mars.jpg";
         mars.axialTilt = 25.19 * deg;
         mars.rotationalPeriod = 24.6229 * hour;
+        mars.atmosphereParams = {
+            .radius = mars.radius,
+            .atmosphereHeight = 100 * km,
+            .rayleighScaleHeight = 11100,
+            .mieScaleHeight = 11000,
+            .mieG = {0.6, 0.66,0.78 },
+            .rayleighBeta = {0.12e-6, 0.27e-6, 0.66e-6},
+            .mieBeta = {2.2e-5, 1.9e-5, 1.45e-5},
+            .mieAbsorption = {0.07e-5, 0.35e-5, 0.8e-5},
+        };
 
         // ---- index 8
         Caelus::Body jupiter;
@@ -131,16 +151,6 @@ namespace Caelus {
         jupiter.texturePath = ASSETS_DIR "/Textures/8k_jupiter.jpg";
         jupiter.axialTilt = 3.13 * deg;
         jupiter.rotationalPeriod = 9.925 * hour;
-        jupiter.atmosphereParams = {
-            .radius              = 69'911'000,
-            .atmosphereHeight    = 200'000,
-            .rayleighScaleHeight = 27'000,
-            .mieScaleHeight      = 20'000,
-            .mieG                = 0.6,
-            .rayleighBeta        = {2.9e-6, 6.8e-6, 16e-6}, 
-            .mieBeta             = {5e-5, 5e-5, 5e-5},
-            .mieAbsorption = {2.5e-6, 1e-5, 3e-5}
-        };
 
         // ---- index 13
         Caelus::Body saturn;
@@ -305,6 +315,16 @@ namespace Caelus {
         titan.radius = 2574.7 * km;
         titan.gravParam = 8978.1 * km3;
         titan.orbit = Caelus::KeplerData{1221870.0 * km, 0.0288, 0.31 * deg, 4.5, 0.0, 0.0};
+        titan.atmosphereParams = {
+            .radius = titan.radius,
+            .atmosphereHeight = 400 * km,
+            .rayleighScaleHeight = 20000,
+            .mieScaleHeight = 50000,
+            .mieG = {0.6, 0.6,0.6 },
+            .rayleighBeta = {26e-6, 61e-6, 149e-6},
+            .mieBeta = {5e-5, 4e-5,  2.4e-5},
+            .mieAbsorption = {0.6e-5, 2e-5,  6e-5},
+        };
 
         // ---- index 20
         Caelus::Body iapetus;
