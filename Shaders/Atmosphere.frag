@@ -88,7 +88,7 @@ vec3 densityAtPoint(vec3 point){
     float mieHeight01 = heightAboveSurface / currentAtmo.mieScaleHeight;
     float localDensity = exp(-height01);
     float mieLocalDensity = exp(-mieHeight01);
-    float ozoneLocalDensity = max(0, 1 - abs(heightAboveSurface - currentAtmo.ozoneAlt) / currentAtmo.ozoneHalfWidth);
+    if (currentAtmo.ozoneHalfWidth != 0)float ozoneLocalDensity = max(0, 1 - abs(heightAboveSurface - currentAtmo.ozoneAlt) / currentAtmo.ozoneHalfWidth);
     return vec3(localDensity, mieLocalDensity, ozoneLocalDensity);
 }
 
@@ -102,6 +102,10 @@ float henyeyGreenstein(float cosTheta, float g){
 
 float avg(vec3 v){
     return (v.x + v.y + v.z) / 3;
+}
+
+float IGN(vec2 uv){
+    return mod(52.9829189 * mod(0.06711056 * uv.x + 0.00583715 * uv.y, 1), 1);
 }
 
 void main(){
@@ -129,7 +133,7 @@ void main(){
     
     for(int i = 0; i < 64; i++){
         // Position and direction to sun
-        vec3 pos = raydir * (i * stepSize + Intersect.x + stepSize / 2);
+        vec3 pos = raydir * (i * stepSize + Intersect.x + IGN(uv.xy));
         vec3 sunDir = normalize(pc.SunPos - pos);
         
         vec3 localDensity = densityAtPoint(pos);
