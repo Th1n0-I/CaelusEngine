@@ -1,7 +1,8 @@
 #version 450
 
 layout(location = 0) in vec2 uv;
-layout(location = 0) out vec4 outColor;
+layout(location = 0, index = 0) out vec4 outColor;
+layout(location = 0, index = 1) out vec4 outAlpha;
 
 layout(push_constant) uniform Consts{
     vec3 BodyPosition; float FOV;
@@ -88,7 +89,8 @@ vec3 densityAtPoint(vec3 point){
     float mieHeight01 = heightAboveSurface / currentAtmo.mieScaleHeight;
     float localDensity = exp(-height01);
     float mieLocalDensity = exp(-mieHeight01);
-    if (currentAtmo.ozoneHalfWidth != 0)float ozoneLocalDensity = max(0, 1 - abs(heightAboveSurface - currentAtmo.ozoneAlt) / currentAtmo.ozoneHalfWidth);
+    float ozoneLocalDensity = 0;
+    if (currentAtmo.ozoneHalfWidth != 0) ozoneLocalDensity = max(0, 1 - abs(heightAboveSurface - currentAtmo.ozoneAlt) / currentAtmo.ozoneHalfWidth);
     return vec3(localDensity, mieLocalDensity, ozoneLocalDensity);
 }
 
@@ -113,6 +115,7 @@ void main(){
 
 
     outColor = vec4(0, 0, 0, 1);
+    outAlpha = vec4(1, 1, 1, 0);
     vec3 mieExtinction = currentAtmo.MieBeta + currentAtmo.mieAbsorption;
     
     //-Setup-//
@@ -128,12 +131,11 @@ void main(){
     vec3 inScatteredR = vec3(0);
     vec3 inScatteredM = vec3(0);
     vec3 inScatteredMS = vec3(0);
-    float sumTransmittance = 1;
     vec3 viewRayOpticalDepth = vec3(0);
     
     for(int i = 0; i < 64; i++){
         // Position and direction to sun
-        vec3 pos = raydir * (i * stepSize + Intersect.x + IGN(uv.xy));
+        vec3 pos = raydir * (i * stepSize + Intersect.x + IGN(gl_FragCoord.xy) * stepSize);
         vec3 sunDir = normalize(pc.SunPos - pos);
         
         vec3 localDensity = densityAtPoint(pos);
@@ -152,7 +154,6 @@ void main(){
         inScatteredMS += scattering * viewTransmittance * multiscatter * stepLen * eclipseTerm;
 
         viewRayOpticalDepth += localDensity * stepSize;
-        sumTransmittance *= avg(exp(-sigmaT * stepSize));
         
         // Early skip on shadowed
         vec2 sunInnerIntersect = raySphereIntersect(sunDir, pos, currentAtmo.Radius);
@@ -165,11 +166,6 @@ void main(){
         vec3 sunTransmittance = exp(-(currentAtmo.Rayleigh * sunOD.r + mieExtinction * sunOD.g + currentAtmo.ozoneAbsorption * sunOD.b)) * eclipseTerm;
         vec3 transmittance = viewTransmittance * sunTransmittance;
         
-        if(isnan(sumTransmittance) || isinf(sumTransmittance)){
-            outColor = vec4(1, 0, 1, 0);
-            return;
-        }
-        
         inScatteredM += localDensity.y * transmittance * stepLen;
         inScatteredR += localDensity.x * transmittance * stepLen;
     }
@@ -179,7 +175,10 @@ void main(){
     float phaseM = henyeyGreenstein(cosTheta, currentAtmo.mieG);
     vec3 rayleigh = inScatteredR * phaseR * currentAtmo.Rayleigh * pc.E;
     vec3 mie = inScatteredM * phaseM * currentAtmo.MieBeta * pc.E;
-    vec3 multi = inScatteredMS * pc.E; 
+    vec3 multi = inScatteredMS * pc.E;
+
+    vec3 transmittance = exp(-(currentAtmo.Rayleigh * viewRayOpticalDepth.x + mieExtinction * viewRayOpticalDepth.y + currentAtmo.ozoneAbsorption * viewRayOpticalDepth.z));
     
-    outColor = vec4(rayleigh + mie + multi, sumTransmittance);
+    outColor = vec4(rayleigh + mie + multi, 0);
+    outAlpha = vec4(transmittance, 0);
 }

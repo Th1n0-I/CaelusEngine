@@ -111,12 +111,17 @@ namespace Caelus {
         features.dynamicRendering = VK_TRUE;
         features.synchronization2 = VK_TRUE;
 
+        VkPhysicalDeviceFeatures2 deviceFeatures{};
+        deviceFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+        deviceFeatures.pNext = &features;
+        deviceFeatures.features.dualSrcBlend = VK_TRUE;
+
         const char* deviceExtensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 
         // The "recipe" for the device
         VkDeviceCreateInfo createInfo{};
         createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-        createInfo.pNext = &features;
+        createInfo.pNext = &deviceFeatures;
         createInfo.queueCreateInfoCount = 1;
         createInfo.pQueueCreateInfos = &queueCreateInfo;
         createInfo.enabledExtensionCount = 1;
