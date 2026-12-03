@@ -2,15 +2,15 @@
 // Created by volts on 2026-11-10.
 //
 
-#include "Pipeline.h"
+#include "Renderer/Vulkan/Pipeline.h"
 
 #include <cstdio>
 #include <vector>
 #include <cstddef>
 #include <vulkan/vulkan_core.h>
 
-#include "Renderer.h"
-#include "Vertex.h"
+#include "Renderer/Renderer.h"
+#include "Renderer/Vulkan/Vertex.h"
 
 namespace Caelus {
     VkShaderModule createShaderModule(const VkDevice& device, const std::vector<char>& code) {

@@ -6,7 +6,7 @@
 #define CAELUSENGINE_BUFFER_H
 #include <vulkan/vulkan_core.h>
 
-#include "VulkanContext.h"
+#include "Renderer/Vulkan/VulkanContext.h"
 
 namespace Caelus {
     //? GPU buffer plus memory.

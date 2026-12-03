@@ -9,8 +9,8 @@
 #include <numbers>
 #include <vector>
 
-#include "Renderer.h"
-#include "../Simulation/Body.h"
+#include "Renderer/Renderer.h"
+#include "Simulation/Body.h"
 
 using namespace Caelus::Math; 
 

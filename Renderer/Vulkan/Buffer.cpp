@@ -2,11 +2,11 @@
 // Created by volts on 2026-11-10.
 //
 
-#include "Buffer.h"
+#include "Renderer/Vulkan//Buffer.h"
 
 #include <cstdio>
 
-#include "VulkanContext.h"
+#include "Renderer/Vulkan/VulkanContext.h"
 
 namespace Caelus {
     uint32_t findMemoryType(const VkPhysicalDevice& gpu, const uint32_t typeFilter, VkMemoryPropertyFlags properties) {

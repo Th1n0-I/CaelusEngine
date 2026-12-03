@@ -2,9 +2,9 @@
 // Created by volts on 2026-11-10.
 //
 
-#include "SwapChain.h"
+#include "Renderer/Vulkan/SwapChain.h"
 
-#include "Buffer.h"
+#include "Renderer/Vulkan/Buffer.h"
 #include <cstdio>
 #include <vector>
 #include <vulkan/vulkan_core.h>

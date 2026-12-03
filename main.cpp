@@ -1,4 +1,3 @@
-#define GLFW_INCLUDE_VULKAN
 #include <iostream>
 #include <vulkan/vulkan.h>
 #include <GLFW/glfw3.h>
@@ -13,11 +12,11 @@
 
 #include "Simulation/Body.h"
 #include "Core/Camera.h"
-#include "Renderer/Pipeline.h"
+#include "Renderer/Vulkan/Pipeline.h"
 #include "Renderer/Renderer.h"
-#include "Renderer/Vertex.h"
+#include "Renderer/Vulkan/Vertex.h"
 #include "Math/Math.h"
-#include "Renderer/Mesh.h"
+#include "Renderer/Vulkan/Mesh.h"
 #include "Renderer/Primitives.h"
 #include "Simulation/KeplerOrbit.h"
 #include "Simulation/SolarSystem.h"

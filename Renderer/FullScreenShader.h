@@ -4,7 +4,7 @@
 
 #ifndef CAELUSENGINE_FULLSCREENSHADER_H
 #define CAELUSENGINE_FULLSCREENSHADER_H
-#include "Pipeline.h"
+#include "Vulkan/Pipeline.h"
 
 namespace Caelus {
     struct FullScreenShader {

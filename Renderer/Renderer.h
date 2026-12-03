@@ -5,19 +5,17 @@
 #ifndef CAELUSENGINE_RENDERER_H
 #define CAELUSENGINE_RENDERER_H
 
-#include <vulkan/vulkan.h>
 #include "GLFW/glfw3.h"
 #include <vector>
 
-#include "Buffer.h"
+#include "Vulkan/Buffer.h"
 #include "FullScreenShader.h"
-#include "SwapChain.h"
-#include "VulkanContext.h"
-#include "../Math/Math.h"
-#include "Vertex.h"
-#include "Mesh.h"
-#include "Textures.h"
-#include "UniformBuffer.h"
+#include "Renderer/Vulkan/SwapChain.h"
+#include "Renderer/Vulkan/VulkanContext.h"
+#include "Renderer/Vulkan/Vertex.h"
+#include "Vulkan/Mesh.h"
+#include "Renderer/Vulkan/Textures.h"
+#include "Renderer/Vulkan/UniformBuffer.h"
 
 namespace Caelus {
     class Renderer {

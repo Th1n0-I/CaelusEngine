@@ -6,7 +6,7 @@
 #define CAELUSENGINE_PRIMITIVES_H
 #include <vector>
 
-#include "Vertex.h"
+#include "Renderer/Vulkan/Vertex.h"
 
 namespace Caelus {
     struct MeshData {

@@ -4,9 +4,9 @@
 
 #ifndef CAELUSENGINE_ATMOSPHERE_H
 #define CAELUSENGINE_ATMOSPHERE_H
-#include "Renderer.h"
-#include "Textures.h"
-#include "../Math/Math.h"
+#include "Renderer/Renderer.h"
+#include "Renderer/Vulkan/Textures.h"
+#include "Math/Math.h"
 
 namespace Caelus {
     struct Body;

@@ -43,16 +43,16 @@ add_executable(CaelusEngine main.cpp
         Math/Math.h
         Core/Camera.cpp
         Core/Camera.h
-        Renderer/VulkanContext.cpp
-        Renderer/VulkanContext.h
-        Renderer/SwapChain.cpp
-        Renderer/SwapChain.h
-        Renderer/Buffer.cpp
-        Renderer/Buffer.h
-        Renderer/Pipeline.cpp
-        Renderer/Pipeline.h
-        Renderer/Vertex.h
-        Renderer/Mesh.h
+        Renderer/Vulkan/VulkanContext.cpp
+        Renderer/Vulkan/VulkanContext.h
+        Renderer/Vulkan/SwapChain.cpp
+        Renderer/Vulkan/SwapChain.h
+        Renderer/Vulkan/Buffer.cpp
+        Renderer/Vulkan/Buffer.h
+        Renderer/Vulkan/Pipeline.cpp
+        Renderer/Vulkan/Pipeline.h
+        Renderer/Vulkan/Vertex.h
+        Renderer/Vulkan/Mesh.h
         Renderer/Primitives.cpp
         Renderer/Primitives.h
         Simulation/Body.h
@@ -60,15 +60,15 @@ add_executable(CaelusEngine main.cpp
         Simulation/KeplerOrbit.h
         Simulation/SolarSystem.cpp
         Simulation/SolarSystem.h
-        Renderer/Textures.cpp
-        Renderer/Textures.h
+        Renderer/Vulkan/Textures.cpp
+        Renderer/Vulkan/Textures.h
         Renderer/FullScreenShader.cpp
         Renderer/FullScreenShader.h
-        Renderer/Atmosphere.cpp
-        Renderer/Atmosphere.h
-        Renderer/UniformBuffer.h)
+        Renderer/Passes/Atmosphere/Atmosphere.cpp
+        Renderer/Passes/Atmosphere/Atmosphere.h
+        Renderer/Vulkan/UniformBuffer.h)
 target_link_libraries(CaelusEngine PRIVATE glfw Vulkan::Vulkan imgui TracyClient)
-target_include_directories(CaelusEngine PRIVATE ${stb_SOURCE_DIR})
+target_include_directories(CaelusEngine PRIVATE ${stb_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
 
 find_program(GLSLC glslc HINTS "$ENV{VULKAN_SDK}/Bin")
 
@@ -92,4 +92,4 @@ add_shader(CaelusEngine Fullscreen.vert)
 add_shader(CaelusEngine Atmosphere.frag)
 add_shader(CaelusEngine Tonemap.frag)
 
-target_compile_definitions(CaelusEngine PRIVATE ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets")
+target_compile_definitions(CaelusEngine PRIVATE ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets" GLFW_INCLUDE_VULKAN)

@@ -7,9 +7,9 @@
 #include <optional>
 #include <string>
 
-#include "../Renderer/Atmosphere.h"
-#include "../Math/Math.h"
-#include "KeplerOrbit.h"
+#include "Renderer/Passes/Atmosphere/Atmosphere.h"
+#include "Math/Math.h"
+#include "Simulation/KeplerOrbit.h"
 
 namespace Caelus {
     struct Body {

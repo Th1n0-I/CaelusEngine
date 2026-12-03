@@ -2,7 +2,7 @@
 // Created by volts on 2026-08-23.
 //
 
-#include "Renderer.h"
+#include "Renderer/Renderer.h"
 
 
 #include <cstdio>
@@ -12,10 +12,11 @@
 #include <stb_image.h>
 #include <tracy/Tracy.hpp>
 
-#include "Buffer.h"
-#include "Pipeline.h"
-#include "UniformBuffer.h"
+#include "Vulkan/Buffer.h"
+#include "Vulkan/Pipeline.h"
+#include "Renderer/Vulkan/UniformBuffer.h"
 
+#include "GLFW/glfw3.h"
 
 namespace Caelus {
     static std::vector<char> readFile(const std::string& path) {
