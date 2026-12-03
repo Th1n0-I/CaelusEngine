@@ -73,13 +73,14 @@ target_include_directories(CaelusEngine PRIVATE ${stb_SOURCE_DIR} ${CMAKE_SOURCE
 find_program(GLSLC glslc HINTS "$ENV{VULKAN_SDK}/Bin")
 
 function(add_shader TARGET NAME)
-    set(SRC ${CMAKE_CURRENT_SOURCE_DIR}/shaders/${NAME})
-    set(OUT ${CMAKE_CURRENT_BINARY_DIR}/shaders/${NAME}.spv)
+    set(SRC ${CMAKE_CURRENT_SOURCE_DIR}/Shaders/${NAME})
+    set(OUT ${CMAKE_CURRENT_BINARY_DIR}/Shaders/${NAME}.spv)
     add_custom_command(
             OUTPUT ${OUT}
-            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/shaders
-            COMMAND ${GLSLC} ${SRC} -o ${OUT}
-            DEPENDS ${SRC} ${CMAKE_CURRENT_SOURCE_DIR}/shaders/Eclipse.glsl
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/Shaders
+            COMMAND ${GLSLC} ${SRC} -o ${OUT} -MD -MF ${OUT}.d
+            DEPENDS ${SRC}
+            DEPFILE ${OUT}.d
             COMMENT "Compiling ${NAME}")
     target_sources(${TARGET} PRIVATE ${OUT})
 endfunction()
