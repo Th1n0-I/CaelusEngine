@@ -59,12 +59,19 @@ vec3 getRayDirection(){
 vec2 raySphereIntersect(vec3 rayDir, vec3 rayStart, float sphereRadius){
     vec3 sphereCenter = pc.BodyPosition;
     rayDir = normalize(rayDir);
-    float b = dot(2 * rayDir, (rayStart - sphereCenter));
-    float c = dot(rayStart - sphereCenter, rayStart - sphereCenter) - sphereRadius * sphereRadius;
-    float disc = b * b - 4 * c;
-    if(disc <= 0) return vec2(0, 0);
-    float t1 = (-b + sqrt(disc)) / 2;
-    float t2 = (-b - sqrt(disc)) / 2;
+    vec3 f = rayStart - sphereCenter;
+
+    float distToClosest = -dot(f, rayDir);
+    vec3 centerToClosest = (rayDir * distToClosest - sphereCenter);
+    float missDistSqr = dot(centerToClosest, centerToClosest);
+    float halfChord2 = sphereRadius * sphereRadius - missDistSqr;
+
+    if(halfChord2 <= 0) return vec2(0, 0);
+
+    float halfChord = sqrt(halfChord2);
+
+    float t1 = distToClosest - halfChord;
+    float t2 = distToClosest + halfChord;
     return vec2(min(t1, t2), max(t1, t2));
 }
 
