@@ -27,8 +27,8 @@ namespace Caelus {
     }
 
     void Camera::LookAround(float deltaX, float deltaY) {
-        m_pitch += deltaX;
-        m_yaw += deltaY;
+        m_pitch += deltaX * m_fov;
+        m_yaw += deltaY * m_fov;
     }
 
     Math::Vector3 Camera::GetForward() const {

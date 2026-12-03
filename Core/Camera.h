@@ -15,6 +15,8 @@ namespace Caelus {
         [[nodiscard]] Math::WorldPos& GetPosition() { return m_position; } ;
         [[nodiscard]] float& GetPitch() { return m_pitch; } ;
         [[nodiscard]] float& GetYaw() { return m_yaw; } ;
+        [[nodiscard]] float& GetFov() { return m_fov; } ;
+
         void LookAround(float deltaX, float deltaY);
         Math::Vector3 GetForward() const;
         void Follow(const Math::WorldPos& target);

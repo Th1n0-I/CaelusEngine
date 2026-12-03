@@ -357,6 +357,10 @@ int main() {
                 .z = camera.GetPosition().z + moveVector.z
             };
         }
+
+        if (glfwGetKey(window, GLFW_KEY_O) == GLFW_PRESS) { camera.GetFov() *= powf(0.7f, io.DeltaTime); }
+        if (glfwGetKey(window, GLFW_KEY_I) == GLFW_PRESS) { camera.GetFov() /= powf(0.7f, io.DeltaTime); }
+
         if (!io.WantCaptureMouse && io.MouseWheel != 0.0f) camera.GetDistance() *= pow(0.9, io.MouseWheel);
 
         
@@ -602,7 +606,7 @@ int main() {
         {
             ZoneScopedN("Body Rendering");
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, renderer.pipeline());
-            for (const Caelus::Body& body : bodies) {
+            for (const Caelus::Body& body  : bodies) {
                 const Vector3 renderPos = toRenderSpace(body.worldPosition, camera.GetPosition());
                 const float r = body.radius;
 
