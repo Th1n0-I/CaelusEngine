@@ -21,6 +21,7 @@
 #include "Simulation/KeplerOrbit.h"
 #include "Simulation/SolarSystem.h"
 #include "stb_image.h"
+#include "Renderer/FrameData.h"
 
 using namespace Caelus::Math;
 
@@ -213,7 +214,7 @@ int main() {
 
     {
         auto code = readFile("shaders/Tonemap.frag.spv");
-        tonemapShader = renderer.createFullScreenShader(code, sizeof(float), std::vector(1 ,renderer.textureSetLayout()),VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, false);
+        tonemapShader = renderer.createFullScreenShader(code, 0, std::vector(1 ,renderer.textureSetLayout()),VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, false);
     }
 
     unsigned char white[4] = {255, 255, 255, 255};
@@ -449,31 +450,38 @@ int main() {
         }
         const float aspect = static_cast<float>(renderer.swapChain().extent.width)
             / static_cast<float>(renderer.swapChain().extent.height);
-        Matrix4x4 viewProj = camera.GetPerspective(aspect, 0.1f, 100.0f) * camera.GetView();
+
+        Caelus::FrameData frameData{
+            .viewProj = camera.GetPerspective(aspect, 0.1f, 100.0f) * camera.GetView(),
+            .camPos = camera.GetPosition(),
+            .sunRenderPos = toRenderSpace(bodies[0].worldPosition, camera.GetPosition()),
+            .res = {static_cast<int>(renderer.swapChain().extent.width), static_cast<int>(renderer.swapChain().extent.height)},
+            .fov = camera.GetFov(),
+            .exposure = 1.0f / (1.2f * powf(2, EV)),
+        };
+
         if (drawOrbits || drawLabels) {
             ZoneScopedN("Orbit lines");
             ImDrawList* drawList = ImGui::GetForegroundDrawList();
-            const float W = renderer.swapChain().extent.width;
-            const float H = renderer.swapChain().extent.height;
 
             for (const auto& body : bodies) {
                 bool drawPlanetData = true;
                 bool drawOrbit = true;
 
-                Vector3 renderPos = toRenderSpace(body.worldPosition, camera.GetPosition());
-                Vector4 clipPos = viewProj * Vector4(renderPos.x, renderPos.y, renderPos.z, 1.0f);
+                Vector3 renderPos = toRenderSpace(body.worldPosition, frameData.camPos);
+                Vector4 clipPos = frameData.viewProj * Vector4(renderPos.x, renderPos.y, renderPos.z, 1.0f);
                 if (clipPos.w <= 0.0f) drawPlanetData = false;
 
-                float screenX = (clipPos.x / clipPos.w * 0.5f + 0.5f) * W;
-                float screenY = (clipPos.y / clipPos.w * 0.5f + 0.5f) * H;
+                float screenX = (clipPos.x / clipPos.w * 0.5f + 0.5f) * frameData.res[0];
+                float screenY = (clipPos.y / clipPos.w * 0.5f + 0.5f) * frameData.res[1];
 
                 if (body.parent != Caelus::Body::noParent) {
-                    Vector3 parentRenderPos = toRenderSpace(bodies[body.parent].worldPosition, camera.GetPosition());
-                    Vector4 parentClipPos = viewProj * Vector4(parentRenderPos.x, parentRenderPos.y, parentRenderPos.z,
+                    Vector3 parentRenderPos = toRenderSpace(bodies[body.parent].worldPosition, frameData.camPos);
+                    Vector4 parentClipPos = frameData.viewProj * Vector4(parentRenderPos.x, parentRenderPos.y, parentRenderPos.z,
                                                                1.0f);
                     if (clipPos.w > 0.0f) {
-                        float parentScreenX = (parentClipPos.x / parentClipPos.w * 0.5f + 0.5f) * W;
-                        float parentScreenY = (parentClipPos.y / parentClipPos.w * 0.5f + 0.5f) * H;
+                        float parentScreenX = (parentClipPos.x / parentClipPos.w * 0.5f + 0.5f) * frameData.res[0];
+                        float parentScreenY = (parentClipPos.y / parentClipPos.w * 0.5f + 0.5f) * frameData.res[1];
 
                         if (std::abs(parentScreenX - screenX) < 10 && std::abs(parentScreenY - screenY) < 10) {
                             drawPlanetData = false;
@@ -493,11 +501,11 @@ int main() {
                     for (int i = 0; i <= body.orbitPoints.size(); i++) {
                         auto position = body.orbitPoints[i % body.orbitPoints.size()];
                         position += bodies[body.parent].worldPosition;
-                        Vector3 orbitRenderPos = toRenderSpace(position, camera.GetPosition());
+                        Vector3 orbitRenderPos = toRenderSpace(position, frameData.camPos);
                         lineVerts.push_back(orbitRenderPos.x); lineVerts.push_back(orbitRenderPos.y); lineVerts.push_back(orbitRenderPos.z);
                         
                         if (i == k) {
-                            Vector3 planetRenderPos = toRenderSpace(body.worldPosition, camera.GetPosition());
+                            Vector3 planetRenderPos = toRenderSpace(body.worldPosition, frameData.camPos);
                             lineVerts.push_back(planetRenderPos.x); lineVerts.push_back(planetRenderPos.y); lineVerts.push_back(planetRenderPos.z);
                         }
                     }
@@ -519,8 +527,6 @@ int main() {
             updateAtmoUBO(bodies, renderer, atmoBuffer, atmosphereUBO, atmoODLUTs, atmoMultiscatterLUTs, atmoGroundTransmittanceLUTs);
         }
 
-        const Vector3 sunRenderPos = toRenderSpace(bodies[0].worldPosition, camera.GetPosition());
-
         VkCommandBuffer cmd = renderer.beginFrame(clearColor);
         if (cmd == VK_NULL_HANDLE) continue;
         
@@ -529,7 +535,7 @@ int main() {
         OccluderConstants occluderConstants{};
         occluderConstants.info[0] = 0;
         
-        occluderConstants.sunPosInfo = {sunRenderPos.x, sunRenderPos.y, sunRenderPos.z, bodies[0].radius};
+        occluderConstants.sunPosInfo = {frameData.sunRenderPos.x, frameData.sunRenderPos.y, frameData.sunRenderPos.z, bodies[0].radius};
         
         {
             ZoneScopedN("Eclipse Culling");
@@ -564,7 +570,7 @@ int main() {
                     if (threshold < angOfSep) continue;
                     
                     added[j] = true;
-                    auto renderPos = toRenderSpace(body2.worldPosition, camera.GetPosition());
+                    auto renderPos = toRenderSpace(body2.worldPosition, frameData.camPos);
                     occluderConstants.Occluders[occluderConstants.info[0]] = {renderPos.x, renderPos.y, renderPos.z, body2.radius};
                     occluderConstants.info[0]++;
                     if (occluderConstants.info[0] >= 28) break;
@@ -579,22 +585,19 @@ int main() {
         vkCmdBindDescriptorSets(renderer.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, renderer.pipelineLayout(), 2, 1, occDescriptorSet, 0, nullptr);
 
         Caelus::Consts consts{};
-        consts.res[0] = static_cast<int>(renderer.swapChain().extent.width);
-        consts.res[1] = static_cast<int>(renderer.swapChain().extent.height);
-
-        
-        const float exposure = 1.0 / (1.2 * powf(2, EV));
+        consts.res[0] = frameData.res[0];
+        consts.res[1] = frameData.res[1];
 
         {
             ZoneScopedN("Skybox Rendering");
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, renderer.skyPipeline());
             Matrix4x4 model = ::scale(Vector3(1e13f, 1e13f, 1e13f));
-            Matrix4x4 matrix = viewProj * model;
+            Matrix4x4 matrix = frameData.viewProj * model;
             
             for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) consts.matrix[i][j] = matrix.m[i][j];
             consts.bodyPosRadius = {0, 0, 0, 1e13f};
             consts.sunPosEmissive.w = 2;
-            consts.E = exposure * starLuminance;
+            consts.E = frameData.exposure * starLuminance;
             VkDescriptorSet descriptors[2] = {starTexture.descriptorSet, whiteTexture.descriptorSet};
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, renderer.skyPipelineLayout(), 0, 2, descriptors, 0, nullptr);
             vkCmdPushConstants(cmd, renderer.skyPipelineLayout(),
@@ -606,25 +609,25 @@ int main() {
             ZoneScopedN("Body Rendering");
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, renderer.pipeline());
             for (const Caelus::Body& body  : bodies) {
-                const Vector3 renderPos = toRenderSpace(body.worldPosition, camera.GetPosition());
+                const Vector3 renderPos = toRenderSpace(body.worldPosition, frameData.camPos);
                 const float r = body.radius;
 
                 Matrix4x4 model = translate(renderPos) * ::scale(Vector3(r, r, r));
-                Matrix4x4 matrix = viewProj * model;
+                Matrix4x4 matrix = frameData.viewProj * model;
 
                 for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) consts.matrix[i][j] = matrix.m[i][j];
 
                 consts.bodyPosRadius = {renderPos.x, renderPos.y, renderPos.z, body.radius};
 
                 const float emissive = body.emissive ? 1 : 0;
-                consts.sunPosEmissive = {sunRenderPos.x, sunRenderPos.y, sunRenderPos.z, emissive};
+                consts.sunPosEmissive = {frameData.sunRenderPos.x, frameData.sunRenderPos.y, frameData.sunRenderPos.z, emissive};
                 
                 double spin = body.rotationalPeriod > 0 ? fmod(2.0 * std::numbers::pi * time / body.rotationalPeriod, 2 * std::numbers::pi) : 0.0;
                 consts.spin[0] = (float)body.axialTilt;
                 consts.spin[1] = (float)spin;
                 
-                if (emissive) consts.E = GetBrightnessFromWorldPos({0, body.radius, 0}, exposure) / std::numbers::pi;
-                else consts.E = GetBrightnessFromWorldPos(body.worldPosition, exposure);
+                if (emissive) consts.E = GetBrightnessFromWorldPos({0, body.radius, 0}, frameData.exposure) / std::numbers::pi;
+                else consts.E = GetBrightnessFromWorldPos(body.worldPosition, frameData.exposure);
                 
                 const auto& tex = body.textureIndex != Caelus::Body::noParent ? textures[body.textureIndex] : whiteTexture;
                 Caelus::Textures::Texture atmoTex;
@@ -649,7 +652,7 @@ int main() {
             vkCmdBindVertexBuffers(cmd, 0, 1, &lineBuffer.handle, &lineOffset);
         
             Caelus::LineConsts lineConsts{};
-            for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) lineConsts.viewProj[i][j] = viewProj.m[i][j];
+            for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) lineConsts.viewProj[i][j] = frameData.viewProj.m[i][j];
             lineConsts.color = {1.0f, 1.0f, 1.0f, 0.4f};
             vkCmdPushConstants(cmd, renderer.linePipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(lineConsts), &lineConsts);
         
@@ -661,7 +664,7 @@ int main() {
             for (auto& body : bodies) {
                 if (!body.atmosphereParams) continue;
                 auto& atmosphere = body.atmosphereParams.value();
-                auto renderPos = toRenderSpace(body.worldPosition, camera.GetPosition());
+                auto renderPos = toRenderSpace(body.worldPosition, frameData.camPos);
 
 
                 {
@@ -670,10 +673,10 @@ int main() {
                 }
                 
                 Caelus::AtmosphereConstants atmoConsts{};
-                atmoConsts.BodyPosition = renderPos;                    atmoConsts.FOV = camera.GetFov();
-                atmoConsts.SunPos = sunRenderPos;                       atmoConsts.E = GetBrightnessFromWorldPos(body.worldPosition, exposure);
+                atmoConsts.BodyPosition = renderPos;                    atmoConsts.FOV = frameData.fov;
+                atmoConsts.SunPos = frameData.sunRenderPos;                       atmoConsts.E = GetBrightnessFromWorldPos(body.worldPosition, frameData.exposure);
                 atmoConsts.camera = {camera.GetPitch(), camera.GetYaw()};
-                atmoConsts.res = {static_cast<float>(renderer.swapChain().extent.width), static_cast<float>(renderer.swapChain().extent.height)};
+                atmoConsts.res = {static_cast<float>(frameData.res[0]), static_cast<float>(frameData.res[1])};
                 atmoConsts.indx = body.atmosphereResourseIndex;
 
                 renderer.DrawFullScreenShader(atmosphereShader, &atmoConsts, atmoODLUTs[body.atmosphereResourseIndex], atmoMultiscatterLUTs[body.atmosphereResourseIndex]);
@@ -682,8 +685,6 @@ int main() {
         
         renderer.endScene();
         {
-            TonemapPushConstants consts{};
-            consts.exposure = EV;
             renderer.DrawFullScreenShader(tonemapShader, &consts, renderer.hdrTexture());
         }
         ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmd);

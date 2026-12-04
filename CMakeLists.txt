@@ -66,7 +66,8 @@ add_executable(CaelusEngine main.cpp
         Renderer/FullScreenShader.h
         Renderer/Passes/Atmosphere/Atmosphere.cpp
         Renderer/Passes/Atmosphere/Atmosphere.h
-        Renderer/Vulkan/UniformBuffer.h)
+        Renderer/Vulkan/UniformBuffer.h
+        Renderer/FrameData.h)
 target_link_libraries(CaelusEngine PRIVATE glfw Vulkan::Vulkan imgui TracyClient)
 target_include_directories(CaelusEngine PRIVATE ${stb_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
 
