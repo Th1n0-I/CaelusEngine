@@ -22,6 +22,7 @@
 #include "Simulation/SolarSystem.h"
 #include "stb_image.h"
 #include "Renderer/FrameData.h"
+#include "Renderer/Passes/Orbits/OrbitPass.h"
 
 using namespace Caelus::Math;
 
@@ -144,12 +145,11 @@ int main() {
 
     auto vertCode = readFile("shaders/triangle.vert.spv");
     auto fragCode = readFile("shaders/triangle.frag.spv");
-    auto lineVertCode = readFile("shaders/Line.vert.spv");
-    auto lineFragCode = readFile("shaders/Line.frag.spv");
 
     // Creates a window >_<
     GLFWwindow* window = glfwCreateWindow(800, 600, "Caelus", nullptr, nullptr);
-    Caelus::Renderer renderer(window, vertCode, fragCode, lineVertCode, lineFragCode);
+    Caelus::Renderer renderer(window, vertCode, fragCode);
+    Caelus::OrbitPass orbitPass(renderer);
 
     // The context, whatever that is
     ImGui::CreateContext();
@@ -264,12 +264,6 @@ int main() {
     updateAtmoUBO(bodies, renderer, atmoBuffer, atmosphereUBO, atmoODLUTs, atmoMultiscatterLUTs, atmoGroundTransmittanceLUTs);
     
     int followIndex = 3;
-
-
-    Caelus::Buffer lineBuffer = renderer.createDynamicBuffer(64 * 1024 * sizeof(float) * 3, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
-    std::vector<float> lineVerts;
-    struct OrbitRange { uint32_t first, count; };
-    std::vector<OrbitRange> orbitRanges;
     
     // Uniform buffer - data that doesn't change per draw. Used since push constants don't guarantee more than 128 bytes of data.
     Caelus::Buffer OccluderBuffer = renderer.createDynamicBuffer(sizeof(OccluderConstants), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
@@ -301,8 +295,6 @@ int main() {
     bool drawOrbits = true, drawLabels = true;
     
     while (!glfwWindowShouldClose(window)) {
-        lineVerts.clear();
-        orbitRanges.clear();
         glfwPollEvents();
 
         ImGui_ImplVulkan_NewFrame();
@@ -460,11 +452,14 @@ int main() {
             .exposure = 1.0f / (1.2f * powf(2, EV)),
         };
 
+        std::vector<int> orbitIndices;
+
         if (drawOrbits || drawLabels) {
             ZoneScopedN("Orbit lines");
             ImDrawList* drawList = ImGui::GetForegroundDrawList();
 
-            for (const auto& body : bodies) {
+            for (int i = 0; i < bodies.size(); i++) {
+                const auto& body = bodies[i];
                 bool drawPlanetData = true;
                 bool drawOrbit = true;
 
@@ -490,27 +485,7 @@ int main() {
                     }
                 }
 
-                if (body.orbit && drawOrbit && drawOrbits) {
-                    Vector4 lastClip{};
-                    
-                    double n = sqrt(bodies[body.parent].gravParam.value() / (body.orbit.value().semiMajorAxis * body.orbit.value().semiMajorAxis * body.orbit.value().semiMajorAxis));
-                    double planetM = fmod(body.orbit.value().meanAnomalyAtEpoch + n * time, 2 * std::numbers::pi);
-                    double step = 2 * std::numbers::pi / Caelus::orbitLineResolution;
-                    int k = floor(fmod(planetM - body.orbit.value().meanAnomalyAtEpoch + 2 * std::numbers::pi, 2 * std::numbers::pi) / step);
-                    uint32_t first = lineVerts.size() / 3;
-                    for (int i = 0; i <= body.orbitPoints.size(); i++) {
-                        auto position = body.orbitPoints[i % body.orbitPoints.size()];
-                        position += bodies[body.parent].worldPosition;
-                        Vector3 orbitRenderPos = toRenderSpace(position, frameData.camPos);
-                        lineVerts.push_back(orbitRenderPos.x); lineVerts.push_back(orbitRenderPos.y); lineVerts.push_back(orbitRenderPos.z);
-                        
-                        if (i == k) {
-                            Vector3 planetRenderPos = toRenderSpace(body.worldPosition, frameData.camPos);
-                            lineVerts.push_back(planetRenderPos.x); lineVerts.push_back(planetRenderPos.y); lineVerts.push_back(planetRenderPos.z);
-                        }
-                    }
-                    orbitRanges.push_back({first, (uint32_t)(lineVerts.size() / 3) - first});
-                }
+                if (body.orbit && drawOrbit && drawOrbits) orbitIndices.push_back(i);
 
                 if (drawPlanetData && drawLabels) {
                     drawList->AddCircle({screenX, screenY}, 6.0f, IM_COL32(80, 150, 255, 255));
@@ -518,6 +493,8 @@ int main() {
                 }
             }
         }
+
+        orbitPass.update(bodies, orbitIndices, time, frameData);
 
         ImGui::Render();
 
@@ -529,8 +506,6 @@ int main() {
 
         VkCommandBuffer cmd = renderer.beginFrame(clearColor);
         if (cmd == VK_NULL_HANDLE) continue;
-        
-        memcpy(lineBuffer.mapped, lineVerts.data(), lineVerts.size() * sizeof(float));
 
         OccluderConstants occluderConstants{};
         occluderConstants.info[0] = 0;
@@ -645,19 +620,8 @@ int main() {
             }
         }
         {
-            ZoneScopedN("OrbitLine Rendering");
-            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, renderer.linePipeline());
-        
-            VkDeviceSize lineOffset = 0;
-            vkCmdBindVertexBuffers(cmd, 0, 1, &lineBuffer.handle, &lineOffset);
-        
-            Caelus::LineConsts lineConsts{};
-            for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) lineConsts.viewProj[i][j] = frameData.viewProj.m[i][j];
-            lineConsts.color = {1.0f, 1.0f, 1.0f, 0.4f};
-            vkCmdPushConstants(cmd, renderer.linePipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(lineConsts), &lineConsts);
-        
-            for (const auto& r : orbitRanges)
-                vkCmdDraw(cmd, r.count, 1, r.first, 0);
+            ZoneScopedN("Orbit Line Rendering");
+            orbitPass.record(cmd, frameData);
         }
         {
             ZoneScopedN("Atmosphere Rendering");
@@ -708,7 +672,8 @@ int main() {
     for (auto& tex : atmoMultiscatterLUTs) renderer.destroyTexture(tex);
 
     renderer.destroyMesh(cubeMesh);
-    renderer.destroyBuffer(lineBuffer);
+
+    orbitPass.destroy();
 
     ImGui_ImplVulkan_Shutdown();
     ImGui_ImplGlfw_Shutdown();

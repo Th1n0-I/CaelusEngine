@@ -462,7 +462,7 @@ namespace Caelus {
         return ub;
     }
 
-    Renderer::Renderer(GLFWwindow* window, std::vector<char> vertCode, std::vector<char> fragCode, std::vector<char> lineVertCode, std::vector<char> lineFragCode) : m_window(window) {
+    Renderer::Renderer(GLFWwindow* window, std::vector<char> vertCode, std::vector<char> fragCode) : m_window(window) {
         VulkanContext context;
 
         createInstance(context.instance);
@@ -516,8 +516,7 @@ namespace Caelus {
 
         VkShaderModule vertModule = createShaderModule(m_context.device, vertCode);
         VkShaderModule fragModule = createShaderModule(m_context.device, fragCode);
-        VkShaderModule lineVertModule = createShaderModule(m_context.device, lineVertCode);
-        VkShaderModule lineFragModule = createShaderModule(m_context.device, lineFragCode);
+
         
         VkDescriptorSetLayoutBinding binding{
             .binding = 0,
@@ -568,16 +567,6 @@ namespace Caelus {
 
         m_hdrTexture.view = swapChain.HDRView;
         createTextureDescriptor(m_hdrTexture, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
-        
-        PipelineDesc lineDesc{};
-        lineDesc.vert = lineVertModule;
-        lineDesc.frag = lineFragModule;
-        lineDesc.vertexStride = sizeof(float) * 3;
-        lineDesc.topology = VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
-        lineDesc.depthWrite = false;
-        lineDesc.alphaBlend = true;
-        lineDesc.pushConstantSize = sizeof(LineConsts);
-        createPipeline(m_context.device, m_swapChain.HDRFormat, lineDesc, m_linePipelineLayout, m_linePipeline);
         
         PipelineDesc skyDesc = mainDesc;
         skyDesc.depthTest = false;

@@ -20,7 +20,7 @@
 namespace Caelus {
     class Renderer {
     public:
-        explicit Renderer(GLFWwindow* window, std::vector<char> vertCode, std::vector<char> fragCode, std::vector<char> lineVertCode, std::vector<char> lineFragCode);
+        explicit Renderer(GLFWwindow* window, std::vector<char> vertCode, std::vector<char> fragCode);
         ~Renderer();
 
         Renderer(const Renderer&) = delete;
@@ -37,8 +37,6 @@ namespace Caelus {
         [[nodiscard]] uint32_t imageIndex() const { return m_imageIndex; }
         [[nodiscard]] VkPipeline pipeline() const { return m_pipeline; }
         [[nodiscard]] VkPipelineLayout pipelineLayout() const { return m_pipelineLayout; }
-        [[nodiscard]] VkPipeline linePipeline() const { return m_linePipeline; }
-        [[nodiscard]] VkPipelineLayout linePipelineLayout() const { return m_linePipelineLayout; }
         [[nodiscard]] VkPipeline skyPipeline() const { return m_skyPipeline; }
         [[nodiscard]] VkPipelineLayout skyPipelineLayout() const { return m_skyPipelineLayout; }
         [[nodiscard]] Textures::Texture hdrTexture() const { return m_hdrTexture; }

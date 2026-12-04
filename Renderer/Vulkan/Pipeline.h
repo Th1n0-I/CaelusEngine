@@ -34,10 +34,6 @@ namespace Caelus {
         float E;
     };
 
-    struct LineConsts {
-        float viewProj[4][4];
-        Math::Vector4 color;
-    };
     VkShaderModule createShaderModule(const VkDevice& device, const std::vector<char>& code);
 
     bool createPipeline(const VkDevice& device, VkFormat format, const PipelineDesc& desc,
