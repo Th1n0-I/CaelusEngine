@@ -215,15 +215,6 @@ int main() {
         tonemapShader = renderer.createFullScreenShader(code, 0, std::vector(1 ,renderer.textureSetLayout()),VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, false);
     }
 
-    for (auto& body : bodies) {
-        if (body.texturePath.empty()) continue;
-        auto tex = renderer.createTexture(body.texturePath.c_str());
-        if (tex.descriptorSet == VK_NULL_HANDLE) {tex = renderer.whiteTexture();}
-        body.textureIndex = textures.size();
-        textures.push_back(tex);
-    }
-    
-
     
     std::vector<Caelus::Textures::Texture> atmoODLUTs;
     std::vector<Caelus::Textures::Texture> atmoMultiscatterLUTs;
@@ -545,27 +536,14 @@ int main() {
         }
         
         memcpy(OccluderBuffer.mapped, &occluderConstants, sizeof(OccluderConstants));
-        
-        VkDescriptorSet occDescriptorSet[1] = {renderer.occluderBuffer().binding()};
-        
-        vkCmdBindDescriptorSets(renderer.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, bodyPass.pipelineLayout(), 2, 1, occDescriptorSet, 0, nullptr);
 
         Caelus::Consts consts{};
         consts.res[0] = frameData.res[0];
         consts.res[1] = frameData.res[1];
-
-        {
-            ZoneScopedN("Skybox Rendering");
-
-        }
-        {
-            ZoneScopedN("Body Rendering");
-            bodyPass.record(cmd, bodies, frameData, atmoGroundTransmittanceLUTs, starLuminance, time);
-        }
-        {
-            ZoneScopedN("Orbit Line Rendering");
-            orbitPass.record(cmd, frameData);
-        }
+        
+        bodyPass.record(cmd, bodies, frameData, atmoGroundTransmittanceLUTs, starLuminance, time);
+        orbitPass.record(cmd, frameData);
+        
         {
             ZoneScopedN("Atmosphere Rendering");
             for (auto& body : bodies) {

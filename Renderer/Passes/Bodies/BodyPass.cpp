@@ -13,6 +13,7 @@
 #include "Renderer/FrameData.h"
 #include "Renderer/Primitives.h"
 #include "Simulation/Body.h"
+#include "tracy/Tracy.hpp"
 
 using namespace  Caelus::Math;
 
@@ -20,7 +21,7 @@ namespace Caelus
 {
     static float GetBrightnessFromWorldPos(const WorldPos worldPos, float exposure) {
         double d = length(worldPos);
-        double E = 128000 * pow(1.0 / doubleToAU(d), 2) * exposure;
+        float E = 128000.0f * powf(1.0f / doubleToAU(d), 2) * exposure;
         return E;
     }
 
@@ -91,66 +92,79 @@ namespace Caelus
 
     void BodyPass::record(const VkCommandBuffer& cmd, const std::vector<Body>& bodies, const FrameData& frameData, const std::vector<Textures::Texture>& atmoGroundTransmittanceLUTs, const float starLuminance, const double time)
     {
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
         Consts consts = {};
-        for (int b = 0; 0 < bodies.size(); b++) {
-            const auto& body = bodies[b];
-            const Vector3 renderPos = toRenderSpace(body.worldPosition, frameData.camPos);
-            const float r = body.radius;
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_skyPipeline);
+        
+        VkDescriptorSet occDescriptorSet[1] = {m_renderer.occluderBuffer().binding()};
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 2, 1, occDescriptorSet, 0, nullptr);
 
-            Matrix4x4 model = translate(renderPos) * ::scale(Vector3(r, r, r));
+        {
+            ZoneScopedN("Skybox Rendering");
+            Matrix4x4 model = ::scale(Vector3(1e13f, 1e13f, 1e13f));
             Matrix4x4 matrix = frameData.viewProj * model;
 
             for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) consts.matrix[i][j] = matrix.m[i][j];
-
-            consts.bodyPosRadius = {renderPos.x, renderPos.y, renderPos.z, body.radius};
-
-            const float emissive = body.emissive ? 1 : 0;
-            consts.sunPosEmissive = {frameData.sunRenderPos.x, frameData.sunRenderPos.y, frameData.sunRenderPos.z, emissive};
-
-            double spin = body.rotationalPeriod > 0 ? fmod(2.0 * std::numbers::pi * time / body.rotationalPeriod, 2 * std::numbers::pi) : 0.0;
-            consts.spin[0] = (float)body.axialTilt;
-            consts.spin[1] = (float)spin;
-
-            if (emissive) consts.E = GetBrightnessFromWorldPos({0, body.radius, 0}, frameData.exposure) / std::numbers::pi;
-            else consts.E = GetBrightnessFromWorldPos(body.worldPosition, frameData.exposure);
-
-            const auto& tex = body.textureIndex != Caelus::Body::noParent ? m_bodyTextures[b] : m_renderer.whiteTexture();
-            Caelus::Textures::Texture atmoTex;
-
-            if (!body.atmosphereParams) atmoTex = m_renderer.whiteTexture();
-            else atmoTex = atmoGroundTransmittanceLUTs[body.atmosphereResourseIndex];
-
-            VkDescriptorSet descriptors[2] = {tex.descriptorSet, atmoTex.descriptorSet};
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout(), 0, 2, descriptors, 0, nullptr);
-
-            vkCmdPushConstants(cmd, m_pipelineLayout,
-                               VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Consts),
-                               &consts);
-            Caelus::Renderer::drawMesh(cmd, m_cubeMesh);
+            consts.bodyPosRadius = {0, 0, 0, 1e13f};
+            consts.sunPosEmissive.w = 2;
+            consts.E = frameData.exposure * starLuminance;
+            VkDescriptorSet descriptors[2] = {m_starTexture.descriptorSet, m_renderer.whiteTexture().descriptorSet};
+            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_skyPipelineLayout, 0, 2, descriptors, 0, nullptr);
+            vkCmdPushConstants(cmd, m_skyPipelineLayout,
+                                   VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Consts),
+                                   &consts);
+            Renderer::drawMesh(cmd, m_cubeMesh);
         }
+        {
+            ZoneScopedN("Body Rendering");
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
+        
+            for (int b = 0; b < bodies.size(); b++) {
+                const auto& body = bodies[b];
+                const Vector3 renderPos = toRenderSpace(body.worldPosition, frameData.camPos);
+                const float r = body.radius;
 
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_skyPipeline);
-        Matrix4x4 model = ::scale(Vector3(1e13f, 1e13f, 1e13f));
-        Matrix4x4 matrix = frameData.viewProj * model;
+                Matrix4x4 model = translate(renderPos) * ::scale(Vector3(r, r, r));
+                Matrix4x4 matrix = frameData.viewProj * model;
 
-        for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) consts.matrix[i][j] = matrix.m[i][j];
-        consts.bodyPosRadius = {0, 0, 0, 1e13f};
-        consts.sunPosEmissive.w = 2;
-        consts.E = frameData.exposure * starLuminance;
-        VkDescriptorSet descriptors[2] = {m_starTexture.descriptorSet, m_renderer.whiteTexture().descriptorSet};
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_skyPipelineLayout, 0, 2, descriptors, 0, nullptr);
-        vkCmdPushConstants(cmd, m_skyPipelineLayout,
-                               VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Caelus::Consts),
-                               &consts);
-        Caelus::Renderer::drawMesh(cmd, m_cubeMesh);
+                for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) consts.matrix[i][j] = matrix.m[i][j];
+
+                consts.bodyPosRadius = {renderPos.x, renderPos.y, renderPos.z, body.radius};
+
+                const float emissive = body.emissive ? 1 : 0;
+                consts.sunPosEmissive = {frameData.sunRenderPos.x, frameData.sunRenderPos.y, frameData.sunRenderPos.z, emissive};
+
+                double spin = body.rotationalPeriod > 0 ? fmod(2.0 * std::numbers::pi * time / body.rotationalPeriod, 2 * std::numbers::pi) : 0.0;
+                consts.spin[0] = (float)body.axialTilt;
+                consts.spin[1] = (float)spin;
+
+                if (emissive) consts.E = GetBrightnessFromWorldPos({0, body.radius, 0}, frameData.exposure) / std::numbers::pi;
+                else consts.E = GetBrightnessFromWorldPos(body.worldPosition, frameData.exposure);
+
+                const auto& tex = m_bodyTextures[b];
+                Textures::Texture atmoTex;
+
+                if (!body.atmosphereParams) atmoTex = m_renderer.whiteTexture();
+                else atmoTex = atmoGroundTransmittanceLUTs[body.atmosphereResourseIndex];
+
+                VkDescriptorSet descriptors[2] = {tex.descriptorSet, atmoTex.descriptorSet};
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout(), 0, 2, descriptors, 0, nullptr);
+
+                vkCmdPushConstants(cmd, m_pipelineLayout,
+                                   VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Consts),
+                                   &consts);
+                Renderer::drawMesh(cmd, m_cubeMesh);
+            }
+        }
     }
 
     void BodyPass::destroy()
     {
         m_renderer.destroyMesh(m_cubeMesh);
 
-        for (auto& tex : m_bodyTextures) m_renderer.destroyTexture(tex);
+        for (auto& tex : m_bodyTextures) {
+            if (tex.width == 1) continue;
+            m_renderer.destroyTexture(tex);
+        }
         m_renderer.destroyTexture(m_starTexture);
 
         vkDestroyPipeline(m_renderer.context().device, m_pipeline, nullptr);

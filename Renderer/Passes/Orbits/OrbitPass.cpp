@@ -9,6 +9,7 @@
 
 #include "Renderer/FrameData.h"
 #include "Renderer/Renderer.h"
+#include "tracy/Tracy.hpp"
 
 namespace Caelus
 {
@@ -34,6 +35,7 @@ namespace Caelus
 
     OrbitPass::OrbitPass(Renderer& renderer) : m_renderer(renderer)
     {
+        ZoneScopedN("Orbit Line Rendering");
         auto vertCode = readFile("shaders/Line.vert.spv");
         auto fragCode = readFile("shaders/Line.frag.spv");
 
