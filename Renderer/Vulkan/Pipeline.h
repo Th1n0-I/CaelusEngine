@@ -24,15 +24,6 @@ namespace Caelus {
         std::vector<VkDescriptorSetLayout> setLayouts;
         VkFormat depthFormat = VK_FORMAT_D32_SFLOAT;
     };
-    
-    struct Consts {
-        int res[2];
-        float spin[2];
-        float matrix[4][4];
-        Math::Vector4 bodyPosRadius;
-        Math::Vector4 sunPosEmissive;
-        float E;
-    };
 
     VkShaderModule createShaderModule(const VkDevice& device, const std::vector<char>& code);
 

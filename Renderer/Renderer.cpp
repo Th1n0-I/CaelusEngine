@@ -462,7 +462,7 @@ namespace Caelus {
         return ub;
     }
 
-    Renderer::Renderer(GLFWwindow* window, std::vector<char> vertCode, std::vector<char> fragCode) : m_window(window) {
+    Renderer::Renderer(GLFWwindow* window) : m_window(window) {
         VulkanContext context;
 
         createInstance(context.instance);
@@ -513,28 +513,19 @@ namespace Caelus {
 
         m_renderFinished = std::vector<VkSemaphore>(m_swapChain.images.size());
         for (auto& s : m_renderFinished) { vkCreateSemaphore(m_context.device, &semaphoreInfo, nullptr, &s); }
-
-        VkShaderModule vertModule = createShaderModule(m_context.device, vertCode);
-        VkShaderModule fragModule = createShaderModule(m_context.device, fragCode);
+        
 
         
-        VkDescriptorSetLayoutBinding binding{
-            .binding = 0,
-            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-            .descriptorCount = 1,
-            .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
-        };
-        
-        VkDescriptorSetLayoutCreateInfo layoutInfo{
-            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-            .bindingCount = 1,
-            .pBindings = &binding,
-        };
+
         
         VkDescriptorPoolSize descriptorPoolSize{
             .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
             .descriptorCount = 64
         };
+
+        
+
+
 
         VkDescriptorPoolSize uniformPoolSize{
             .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
@@ -551,30 +542,32 @@ namespace Caelus {
             .pPoolSizes = poolSizes,
         };
 
+        VkDescriptorSetLayoutBinding binding{
+            .binding = 0,
+            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .descriptorCount = 1,
+            .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
+        };
+
+        VkDescriptorSetLayoutCreateInfo layoutInfo{
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+            .bindingCount = 1,
+            .pBindings = &binding,
+        };
+
         vkCreateDescriptorPool(m_context.device, &descriptorPoolInfo, nullptr, &m_descriptorPool);
         vkCreateDescriptorSetLayout(m_context.device, &layoutInfo, nullptr, &m_textureSetLayout);
 
+
         m_occluderUniformBuffer = createUniformBuffer();
-        
-        PipelineDesc mainDesc{
-            .vert = vertModule,
-            .frag = fragModule,
-            .vertexStride = sizeof(Vertex),
-            .pushConstantSize = sizeof(Consts),
-            .setLayouts = {m_textureSetLayout, m_textureSetLayout, m_occluderUniformBuffer.descriptorSetLayout()},
-        };
-        createPipeline(m_context.device, m_swapChain.HDRFormat, mainDesc, m_pipelineLayout, m_pipeline);
 
         m_hdrTexture.view = swapChain.HDRView;
         createTextureDescriptor(m_hdrTexture, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
-        
-        PipelineDesc skyDesc = mainDesc;
-        skyDesc.depthTest = false;
-        skyDesc.depthWrite = false;
-        createPipeline(m_context.device, m_swapChain.HDRFormat, skyDesc, m_skyPipelineLayout, m_skyPipeline);
 
-        vkDestroyShaderModule(m_context.device, vertModule, nullptr);
-        vkDestroyShaderModule(m_context.device, fragModule, nullptr);
+        unsigned char white[4] = {255, 255, 255, 255};
+        unsigned char black[4] = {0, 0, 0, 255};
+        m_whiteTexture = createTexture(white, 1, 1, VK_FORMAT_R8G8B8A8_SRGB, 4, VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_SAMPLER_ADDRESS_MODE_REPEAT);
+        m_blackTexture = createTexture(black, 1, 1, VK_FORMAT_R8G8B8A8_SRGB, 4, VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_SAMPLER_ADDRESS_MODE_REPEAT);
     }
 
     VkCommandBuffer Renderer::beginFrame(const float clearColor[4]) {
@@ -799,6 +792,9 @@ namespace Caelus {
         vkDestroySemaphore(m_context.device, m_imageAvailable, nullptr);
         vkDestroyFence(m_context.device, m_inFlight, nullptr);
 
+        destroyTexture(m_whiteTexture);
+        destroyTexture(m_blackTexture);
+
         vkDestroyCommandPool(m_context.device, m_commandPool, nullptr); // frees `cmd` too
         vkDestroyImageView(m_context.device, m_swapChain.depthView, nullptr);
         vkDestroyImage(m_context.device, m_swapChain.depthImage, nullptr);
@@ -812,12 +808,6 @@ namespace Caelus {
         vkDestroyDescriptorPool(m_context.device, m_descriptorPool, nullptr);
         vkDestroyDescriptorSetLayout(m_context.device, m_textureSetLayout, nullptr);
         vkDestroyDescriptorSetLayout(m_context.device, m_occluderUniformBuffer.descriptorSetLayout(), nullptr);
-        
-        vkDestroyPipeline(m_context.device, m_pipeline, nullptr);
-        vkDestroyPipelineLayout(m_context.device, m_pipelineLayout, nullptr);
-        
-        vkDestroyPipeline(m_context.device, m_linePipeline, nullptr);
-        vkDestroyPipelineLayout(m_context.device, m_linePipelineLayout, nullptr);
 
         vkDestroyDevice(m_context.device, nullptr);
         vkDestroySurfaceKHR(m_context.instance, m_context.surface, nullptr);

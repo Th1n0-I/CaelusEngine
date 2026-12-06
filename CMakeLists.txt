@@ -69,7 +69,9 @@ add_executable(CaelusEngine main.cpp
         Renderer/Vulkan/UniformBuffer.h
         Renderer/FrameData.h
         Renderer/Passes/Orbits/OrbitPass.cpp
-        Renderer/Passes/Orbits/OrbitPass.h)
+        Renderer/Passes/Orbits/OrbitPass.h
+        Renderer/Passes/Bodies/BodyPass.cpp
+        Renderer/Passes/Bodies/BodyPass.h)
 target_link_libraries(CaelusEngine PRIVATE glfw Vulkan::Vulkan imgui TracyClient)
 target_include_directories(CaelusEngine PRIVATE ${stb_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
 

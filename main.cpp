@@ -22,6 +22,7 @@
 #include "Simulation/SolarSystem.h"
 #include "stb_image.h"
 #include "Renderer/FrameData.h"
+#include "Renderer/Passes/Bodies/BodyPass.h"
 #include "Renderer/Passes/Orbits/OrbitPass.h"
 
 using namespace Caelus::Math;
@@ -143,13 +144,13 @@ int main() {
     // finds monitors and hooks to the os type shi
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 
-    auto vertCode = readFile("shaders/triangle.vert.spv");
-    auto fragCode = readFile("shaders/triangle.frag.spv");
+    auto bodies = Caelus::createSolarSystem();
 
     // Creates a window >_<
     GLFWwindow* window = glfwCreateWindow(800, 600, "Caelus", nullptr, nullptr);
-    Caelus::Renderer renderer(window, vertCode, fragCode);
+    Caelus::Renderer renderer(window);
     Caelus::OrbitPass orbitPass(renderer);
+    Caelus::BodyPass bodyPass(renderer, bodies);
 
     // The context, whatever that is
     ImGui::CreateContext();
@@ -193,11 +194,8 @@ int main() {
     double lastX, lastY;
     bool looking = false;
 
-    Caelus::MeshData sphereMeshData = Caelus::createCubeSphere(128);
 
-    Caelus::Mesh cubeMesh = renderer.createMesh(sphereMeshData.Vertices, sphereMeshData.Indices);
 
-    auto bodies = Caelus::createSolarSystem();
     
     std::vector<Caelus::Textures::Texture> textures;
     
@@ -217,17 +215,10 @@ int main() {
         tonemapShader = renderer.createFullScreenShader(code, 0, std::vector(1 ,renderer.textureSetLayout()),VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, false);
     }
 
-    unsigned char white[4] = {255, 255, 255, 255};
-    unsigned char black[4] = {0, 0, 0, 255};
-    auto whiteTexture = renderer.createTexture(white, 1, 1, VK_FORMAT_R8G8B8A8_SRGB, 4, VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_SAMPLER_ADDRESS_MODE_REPEAT);
-    auto blackTexture = renderer.createTexture(black, 1, 1, VK_FORMAT_R8G8B8A8_SRGB, 4, VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_SAMPLER_ADDRESS_MODE_REPEAT);
-    auto starTexture = renderer.createTexture(ASSETS_DIR "/Textures/starmap_2020_16k.png");
-    if (starTexture.descriptorSet == VK_NULL_HANDLE) {starTexture = blackTexture;}
-
     for (auto& body : bodies) {
         if (body.texturePath.empty()) continue;
         auto tex = renderer.createTexture(body.texturePath.c_str());
-        if (tex.descriptorSet == VK_NULL_HANDLE) {tex = whiteTexture;}
+        if (tex.descriptorSet == VK_NULL_HANDLE) {tex = renderer.whiteTexture();}
         body.textureIndex = textures.size();
         textures.push_back(tex);
     }
@@ -557,7 +548,7 @@ int main() {
         
         VkDescriptorSet occDescriptorSet[1] = {renderer.occluderBuffer().binding()};
         
-        vkCmdBindDescriptorSets(renderer.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, renderer.pipelineLayout(), 2, 1, occDescriptorSet, 0, nullptr);
+        vkCmdBindDescriptorSets(renderer.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, bodyPass.pipelineLayout(), 2, 1, occDescriptorSet, 0, nullptr);
 
         Caelus::Consts consts{};
         consts.res[0] = frameData.res[0];
@@ -565,59 +556,11 @@ int main() {
 
         {
             ZoneScopedN("Skybox Rendering");
-            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, renderer.skyPipeline());
-            Matrix4x4 model = ::scale(Vector3(1e13f, 1e13f, 1e13f));
-            Matrix4x4 matrix = frameData.viewProj * model;
-            
-            for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) consts.matrix[i][j] = matrix.m[i][j];
-            consts.bodyPosRadius = {0, 0, 0, 1e13f};
-            consts.sunPosEmissive.w = 2;
-            consts.E = frameData.exposure * starLuminance;
-            VkDescriptorSet descriptors[2] = {starTexture.descriptorSet, whiteTexture.descriptorSet};
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, renderer.skyPipelineLayout(), 0, 2, descriptors, 0, nullptr);
-            vkCmdPushConstants(cmd, renderer.skyPipelineLayout(),
-                                   VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Caelus::Consts),
-                                   &consts);
-            Caelus::Renderer::drawMesh(cmd, cubeMesh);
+
         }
         {
             ZoneScopedN("Body Rendering");
-            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, renderer.pipeline());
-            for (const Caelus::Body& body  : bodies) {
-                const Vector3 renderPos = toRenderSpace(body.worldPosition, frameData.camPos);
-                const float r = body.radius;
-
-                Matrix4x4 model = translate(renderPos) * ::scale(Vector3(r, r, r));
-                Matrix4x4 matrix = frameData.viewProj * model;
-
-                for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) consts.matrix[i][j] = matrix.m[i][j];
-
-                consts.bodyPosRadius = {renderPos.x, renderPos.y, renderPos.z, body.radius};
-
-                const float emissive = body.emissive ? 1 : 0;
-                consts.sunPosEmissive = {frameData.sunRenderPos.x, frameData.sunRenderPos.y, frameData.sunRenderPos.z, emissive};
-                
-                double spin = body.rotationalPeriod > 0 ? fmod(2.0 * std::numbers::pi * time / body.rotationalPeriod, 2 * std::numbers::pi) : 0.0;
-                consts.spin[0] = (float)body.axialTilt;
-                consts.spin[1] = (float)spin;
-                
-                if (emissive) consts.E = GetBrightnessFromWorldPos({0, body.radius, 0}, frameData.exposure) / std::numbers::pi;
-                else consts.E = GetBrightnessFromWorldPos(body.worldPosition, frameData.exposure);
-                
-                const auto& tex = body.textureIndex != Caelus::Body::noParent ? textures[body.textureIndex] : whiteTexture;
-                Caelus::Textures::Texture atmoTex;
-                
-                if (!body.atmosphereParams) atmoTex = whiteTexture;
-                else atmoTex = atmoGroundTransmittanceLUTs[body.atmosphereResourseIndex];
-                
-                VkDescriptorSet descriptors[2] = {tex.descriptorSet, atmoTex.descriptorSet};                
-                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, renderer.pipelineLayout(), 0, 2, descriptors, 0, nullptr);
-                
-                vkCmdPushConstants(cmd, renderer.pipelineLayout(),
-                                   VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Caelus::Consts),
-                                   &consts);
-                Caelus::Renderer::drawMesh(cmd, cubeMesh);
-            }
+            bodyPass.record(cmd, bodies, frameData, atmoGroundTransmittanceLUTs, starLuminance, time);
         }
         {
             ZoneScopedN("Orbit Line Rendering");
@@ -663,17 +606,13 @@ int main() {
 
     // Clean everything
 
-    renderer.destroyTexture(whiteTexture);
-    renderer.destroyTexture(blackTexture);
-    renderer.destroyTexture(starTexture);
     for (auto& tex : textures) renderer.destroyTexture(tex);
     for (auto& tex : atmoODLUTs) renderer.destroyTexture(tex);
     for (auto& tex : atmoGroundTransmittanceLUTs) renderer.destroyTexture(tex);
     for (auto& tex : atmoMultiscatterLUTs) renderer.destroyTexture(tex);
 
-    renderer.destroyMesh(cubeMesh);
-
     orbitPass.destroy();
+    bodyPass.destroy();
 
     ImGui_ImplVulkan_Shutdown();
     ImGui_ImplGlfw_Shutdown();
