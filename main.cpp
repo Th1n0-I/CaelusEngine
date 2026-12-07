@@ -10,56 +10,27 @@
 #include <numbers>
 #include <tracy/Tracy.hpp>
 
-#include "Simulation/Body.h"
 #include "Core/Camera.h"
-#include "Renderer/Vulkan/Pipeline.h"
-#include "Renderer/Renderer.h"
-#include "Renderer/Vulkan/Vertex.h"
-#include "Math/Math.h"
-#include "Renderer/Vulkan/Mesh.h"
-#include "Renderer/Primitives.h"
+#include "Core/FileIO.h"
+
+#include "Simulation/Body.h"
 #include "Simulation/KeplerOrbit.h"
 #include "Simulation/SolarSystem.h"
-#include "stb_image.h"
+
+#include "Renderer/Renderer.h"
+#include "Renderer/Vulkan/Mesh.h"
 #include "Renderer/FrameData.h"
+
+#include "Renderer/Passes/Atmosphere/AtmospherePass.h"
 #include "Renderer/Passes/Bodies/BodyPass.h"
 #include "Renderer/Passes/Orbits/OrbitPass.h"
 
+#include "Math/Math.h"
+#include "stb_image.h"
+#include "Renderer/Lighting.h"
+#include "Renderer/Passes/ToneMap/TonemapPass.h"
+
 using namespace Caelus::Math;
-
-struct TonemapPushConstants {
-    float exposure;
-};
-
-struct OccluderConstants {
-    int32_t info[4];
-    Vector4 sunPosInfo;
-    Vector4 Occluders[28];
-};
-
-static float GetBrightnessFromWorldPos(const WorldPos worldPos, float exposure) {
-    double d = length(worldPos);
-    double E = 128000 * pow(1.0 / doubleToAU(d), 2) * exposure;
-    return E;
-}
-
-static std::vector<char> readFile(const std::string& path) {
-    // Get the file
-    std::ifstream file(path, std::ios::ate | std::ios::binary);
-    if (!file.is_open()) {
-        printf("Failed to open %s\n", path.c_str());
-        return {};
-    }
-
-    // Get the size of the file
-    const size_t fileSize = (size_t)file.tellg();
-    std::vector<char> buffer(fileSize);
-
-    // Return the file contents
-    file.seekg(0);
-    file.read(buffer.data(), static_cast<std::streamsize>(fileSize));
-    return buffer;
-}
 
 void drawBodyTree(const std::vector<Caelus::Body>& bodies, int index, int& followIndex, Caelus::Camera& camera) {
     ImGui::PushID(index);
@@ -91,53 +62,6 @@ void drawBodyTree(const std::vector<Caelus::Body>& bodies, int index, int& follo
     ImGui::PopID();
 }
 
-void updateAtmoUBO(std::vector<Caelus::Body>& bodies, Caelus::Renderer& renderer, Caelus::Buffer& atmoBuffer, Caelus::UniformBuffer& atmosphereUBO, std::vector<Caelus::Textures::Texture>& atmoODLUTs, std::vector<Caelus::Textures::Texture>& atmoMultiscatterLUTs, std::vector<Caelus::Textures::Texture>& atmoGroundTransmittanceLUTs)
-{
-    ZoneScopedN("Atmos | LUT | UBO")
-
-    vkDeviceWaitIdle(renderer.context().device);
-
-    for (auto& tex : atmoODLUTs) renderer.destroyTexture(tex);
-    for (auto& tex : atmoGroundTransmittanceLUTs) renderer.destroyTexture(tex);
-    for (auto& tex : atmoMultiscatterLUTs) renderer.destroyTexture(tex);
-
-    atmoODLUTs.clear();
-    atmoMultiscatterLUTs.clear();
-    atmoGroundTransmittanceLUTs.clear();
-
-    Caelus::AtmoUboConsts consts{};
-
-    for (auto& body : bodies) {
-        if (!body.atmosphereParams) continue;
-        auto ODTex = Caelus::generateODLUT(256, 512, body.atmosphereParams.value(), renderer);
-        auto msTex = Caelus::generateMultiScatterLUT(64, 64, body.atmosphereParams.value(), renderer);
-        auto groundTex = Caelus::generateGroundTransmittanceLUT(256, body.atmosphereParams.value(), renderer);
-        body.atmosphereResourseIndex = atmoODLUTs.size();
-        atmoODLUTs.push_back(ODTex);
-        atmoMultiscatterLUTs.push_back(msTex);
-        atmoGroundTransmittanceLUTs.push_back(groundTex);
-
-        const auto& atmo = body.atmosphereParams.value();
-
-        Caelus::SingleAtmoParams params{};
-        params.atmosphereHeight = atmo.atmosphereHeight;
-        params.mieAbsorption = atmo.mieAbsorption;
-        params.MieBeta = atmo.mieBeta;
-        params.mieScaleHeight = atmo.mieScaleHeight;
-        params.mieG = atmo.mieG;
-        params.Radius = atmo.radius;
-        params.scaleHeight = atmo.rayleighScaleHeight;
-        params.Rayleigh = atmo.rayleighBeta;
-        params.ozoneAbsorption = atmo.ozoneAbsorption;
-        params.ozoneAltitude = atmo.ozoneAltitude;
-        params.ozoneHalfWidth = atmo.ozoneHalfWidth;
-
-        consts.atmospheres[body.atmosphereResourseIndex] = params;
-    }
-
-    memcpy(atmoBuffer.mapped, &consts, sizeof(consts));
-}
-
 int main() {
     glfwInit();
 
@@ -151,6 +75,8 @@ int main() {
     Caelus::Renderer renderer(window);
     Caelus::OrbitPass orbitPass(renderer);
     Caelus::BodyPass bodyPass(renderer, bodies);
+    Caelus::AtmospherePass atmoPass(renderer, bodies);
+    Caelus::TonemapPass tonemapPass(renderer);
 
     // The context, whatever that is
     ImGui::CreateContext();
@@ -194,66 +120,17 @@ int main() {
     double lastX, lastY;
     bool looking = false;
 
-
-
-    
     std::vector<Caelus::Textures::Texture> textures;
-    
-    
-    Caelus::FullScreenShader atmosphereShader;
-    Caelus::FullScreenShader tonemapShader;
-
-    auto atmosphereUBO = renderer.createUniformBuffer();
-    
-    {
-        auto code = readFile("shaders/Atmosphere.frag.spv");
-        atmosphereShader = renderer.createFullScreenShader(code, sizeof(Caelus::AtmosphereConstants), std::vector{renderer.textureSetLayout(), renderer.textureSetLayout(), renderer.occluderBuffer().descriptorSetLayout(), atmosphereUBO.descriptorSetLayout()} ,VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_SRC1_COLOR, true);
-    }
-
-    {
-        auto code = readFile("shaders/Tonemap.frag.spv");
-        tonemapShader = renderer.createFullScreenShader(code, 0, std::vector(1 ,renderer.textureSetLayout()),VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, false);
-    }
-
-    
-    std::vector<Caelus::Textures::Texture> atmoODLUTs;
-    std::vector<Caelus::Textures::Texture> atmoMultiscatterLUTs;
-    std::vector<Caelus::Textures::Texture> atmoGroundTransmittanceLUTs;
-
-    Caelus::Buffer atmoBuffer = renderer.createDynamicBuffer(sizeof(Caelus::AtmoUboConsts), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
-
-    {
-        VkDescriptorBufferInfo bufferInfo{
-            .buffer = atmoBuffer.handle,
-            .offset = 0,
-            .range = sizeof(Caelus::AtmoUboConsts),
-        };
-
-        VkWriteDescriptorSet descriptorSet{
-            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-            .pNext = nullptr,
-            .dstSet = atmosphereUBO.binding(),
-            .dstBinding = 0,
-            .dstArrayElement = 0,
-            .descriptorCount = 1,
-            .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-            .pBufferInfo = &bufferInfo,
-        };
-
-        vkUpdateDescriptorSets(renderer.context().device, 1, &descriptorSet, 0, nullptr);
-    }
-    
-    updateAtmoUBO(bodies, renderer, atmoBuffer, atmosphereUBO, atmoODLUTs, atmoMultiscatterLUTs, atmoGroundTransmittanceLUTs);
     
     int followIndex = 3;
     
     // Uniform buffer - data that doesn't change per draw. Used since push constants don't guarantee more than 128 bytes of data.
-    Caelus::Buffer OccluderBuffer = renderer.createDynamicBuffer(sizeof(OccluderConstants), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+    Caelus::Buffer OccluderBuffer = renderer.createDynamicBuffer(sizeof(Caelus::OccluderConstants), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
     
     VkDescriptorBufferInfo bufferInfo{
         .buffer = OccluderBuffer.handle,
         .offset = 0,
-        .range = sizeof(OccluderConstants),
+        .range = sizeof(Caelus::OccluderConstants),
     };
     
     VkWriteDescriptorSet descriptorSet{
@@ -483,95 +360,29 @@ int main() {
         if (updateAtmoValues)
         {
             updateAtmoValues = false;
-            updateAtmoUBO(bodies, renderer, atmoBuffer, atmosphereUBO, atmoODLUTs, atmoMultiscatterLUTs, atmoGroundTransmittanceLUTs);
+            atmoPass.updateAtmosphereValues(bodies);
         }
 
         VkCommandBuffer cmd = renderer.beginFrame(clearColor);
         if (cmd == VK_NULL_HANDLE) continue;
 
-        OccluderConstants occluderConstants{};
+        Caelus::OccluderConstants occluderConstants{};
         occluderConstants.info[0] = 0;
         
         occluderConstants.sunPosInfo = {frameData.sunRenderPos.x, frameData.sunRenderPos.y, frameData.sunRenderPos.z, bodies[0].radius};
-        
-        {
-            ZoneScopedN("Eclipse Culling");
-            
-            auto added = std::vector(bodies.size(), false);
-            for (int i = 0; i < bodies.size(); i++) {
-                const auto& body1 = bodies[i]; // Body which is being eclipsed
-                if (body1.parent == Caelus::Body::noParent) continue;
-                
-                const auto sunAngSize = bodies[0].radius / length(body1.worldPosition);
-                auto a = WorldPos{} - body1.worldPosition;
-                
-                for (int j = 0; j < bodies.size(); j++  ) {
-                    if (added[j]) continue;
-                    const auto& body2 = bodies[j]; // Body which is eclipsing
-                    if (body2.parent == Caelus::Body::noParent) continue;
-                    if (i == j ) continue;
-                    
-                    if (length(body1.worldPosition) < length(body2.worldPosition)) continue;
-                    
-                    
-                    auto b = body2.worldPosition - body1.worldPosition;
-                    
-                    auto angOfSep = acos(dot(normalize(a), normalize(b)));
-                    
-                    double threshold;
-                    
-                    const auto bodyAngSize = bodies[j].radius / distance(body1.worldPosition, body2.worldPosition);
-                    
-                    if (body1.atmosphereParams.has_value()) threshold = asin((body1.radius + body1.atmosphereParams.value().atmosphereHeight) / distance(body1.worldPosition, body2.worldPosition));
-                    else threshold = asin((body1.radius) / distance(body1.worldPosition, body2.worldPosition)) + sunAngSize + bodyAngSize;
-                    if (threshold < angOfSep) continue;
-                    
-                    added[j] = true;
-                    auto renderPos = toRenderSpace(body2.worldPosition, frameData.camPos);
-                    occluderConstants.Occluders[occluderConstants.info[0]] = {renderPos.x, renderPos.y, renderPos.z, body2.radius};
-                    occluderConstants.info[0]++;
-                    if (occluderConstants.info[0] >= 28) break;
-                }
-            }
-        }
-        
-        memcpy(OccluderBuffer.mapped, &occluderConstants, sizeof(OccluderConstants));
 
-        Caelus::Consts consts{};
-        consts.res[0] = frameData.res[0];
-        consts.res[1] = frameData.res[1];
+        Caelus::getEclipseOccluderList(bodies, frameData, occluderConstants);
+
+        memcpy(OccluderBuffer.mapped, &occluderConstants, sizeof(Caelus::OccluderConstants));
         
-        bodyPass.record(cmd, bodies, frameData, atmoGroundTransmittanceLUTs, starLuminance, time);
+        bodyPass.record(cmd, bodies, frameData, atmoPass.groundTransmittanceTextures(), starLuminance, time);
         orbitPass.record(cmd, frameData);
-        
-        {
-            ZoneScopedN("Atmosphere Rendering");
-            for (auto& body : bodies) {
-                if (!body.atmosphereParams) continue;
-                auto& atmosphere = body.atmosphereParams.value();
-                auto renderPos = toRenderSpace(body.worldPosition, frameData.camPos);
-
-
-                {
-                    VkDescriptorSet descSet[2] = {renderer.occluderBuffer().binding(), atmosphereUBO.binding()};
-                    vkCmdBindDescriptorSets(renderer.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, atmosphereShader.layout, 2, 2, descSet, 0, nullptr);
-                }
-                
-                Caelus::AtmosphereConstants atmoConsts{};
-                atmoConsts.BodyPosition = renderPos;                    atmoConsts.FOV = frameData.fov;
-                atmoConsts.SunPos = frameData.sunRenderPos;                       atmoConsts.E = GetBrightnessFromWorldPos(body.worldPosition, frameData.exposure);
-                atmoConsts.camera = {camera.GetPitch(), camera.GetYaw()};
-                atmoConsts.res = {static_cast<float>(frameData.res[0]), static_cast<float>(frameData.res[1])};
-                atmoConsts.indx = body.atmosphereResourseIndex;
-
-                renderer.DrawFullScreenShader(atmosphereShader, &atmoConsts, atmoODLUTs[body.atmosphereResourseIndex], atmoMultiscatterLUTs[body.atmosphereResourseIndex]);
-            }
-        }
+        atmoPass.record(bodies, frameData, camera);
         
         renderer.endScene();
-        {
-            renderer.DrawFullScreenShader(tonemapShader, &consts, renderer.hdrTexture());
-        }
+
+        tonemapPass.record();
+
         ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmd);
 
 
@@ -585,12 +396,11 @@ int main() {
     // Clean everything
 
     for (auto& tex : textures) renderer.destroyTexture(tex);
-    for (auto& tex : atmoODLUTs) renderer.destroyTexture(tex);
-    for (auto& tex : atmoGroundTransmittanceLUTs) renderer.destroyTexture(tex);
-    for (auto& tex : atmoMultiscatterLUTs) renderer.destroyTexture(tex);
 
     orbitPass.destroy();
     bodyPass.destroy();
+    atmoPass.destroy();
+    tonemapPass.destroy();
 
     ImGui_ImplVulkan_Shutdown();
     ImGui_ImplGlfw_Shutdown();

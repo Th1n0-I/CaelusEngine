@@ -14,35 +14,13 @@
 #include "Renderer/Primitives.h"
 #include "Simulation/Body.h"
 #include "tracy/Tracy.hpp"
+#include "Core/FileIO.h"
+#include "Renderer/Lighting.h"
 
 using namespace  Caelus::Math;
 
 namespace Caelus
 {
-    static float GetBrightnessFromWorldPos(const WorldPos worldPos, float exposure) {
-        double d = length(worldPos);
-        float E = 128000.0f * powf(1.0f / doubleToAU(d), 2) * exposure;
-        return E;
-    }
-
-    static std::vector<char> readFile(const std::string& path) {
-        // Get the file
-        std::ifstream file(path, std::ios::ate | std::ios::binary);
-        if (!file.is_open()) {
-            printf("Failed to open %s\n", path.c_str());
-            return {};
-        }
-
-        // Get the size of the file
-        const size_t fileSize = (size_t)file.tellg();
-        std::vector<char> buffer(fileSize);
-
-        // Return the file contents
-        file.seekg(0);
-        file.read(buffer.data(), static_cast<std::streamsize>(fileSize));
-        return buffer;
-    }
-
     BodyPass::BodyPass(Renderer& renderer, const std::vector<Body>& bodies) : m_renderer(renderer)
     {
         auto vertCode = readFile("shaders/triangle.vert.spv");
@@ -162,7 +140,8 @@ namespace Caelus
         m_renderer.destroyMesh(m_cubeMesh);
 
         for (auto& tex : m_bodyTextures) {
-            if (tex.width == 1) continue;
+            if (tex.descriptorSet == m_renderer.whiteTexture().descriptorSet) continue;
+            if (tex.descriptorSet == m_renderer.blackTexture().descriptorSet) continue;
             m_renderer.destroyTexture(tex);
         }
         m_renderer.destroyTexture(m_starTexture);

@@ -10,32 +10,14 @@
 #include "Renderer/FrameData.h"
 #include "Renderer/Renderer.h"
 #include "tracy/Tracy.hpp"
+#include "Core/FileIO.h"
 
 namespace Caelus
 {
     constexpr int OrbitLineResolution = 512;
 
-    static std::vector<char> readFile(const std::string& path) {
-        // Get the file
-        std::ifstream file(path, std::ios::ate | std::ios::binary);
-        if (!file.is_open()) {
-            printf("Failed to open %s\n", path.c_str());
-            return {};
-        }
-
-        // Get the size of the file
-        const size_t fileSize = (size_t)file.tellg();
-        std::vector<char> buffer(fileSize);
-
-        // Return the file contents
-        file.seekg(0);
-        file.read(buffer.data(), static_cast<std::streamsize>(fileSize));
-        return buffer;
-    }
-
     OrbitPass::OrbitPass(Renderer& renderer) : m_renderer(renderer)
     {
-        ZoneScopedN("Orbit Line Rendering");
         auto vertCode = readFile("shaders/Line.vert.spv");
         auto fragCode = readFile("shaders/Line.frag.spv");
 
@@ -89,6 +71,7 @@ namespace Caelus
 
     void OrbitPass::record(const VkCommandBuffer& cmd, const FrameData& frameData) const
     {
+        ZoneScopedN("Orbit Line Rendering");
         memcpy(m_buffer.mapped, m_vertices.data(), m_vertices.size() * sizeof(float));
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
 
