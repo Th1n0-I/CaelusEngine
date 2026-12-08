@@ -1,0 +1,100 @@
+﻿//
+// Created by thino.ivarsson on 2026-12-07.
+//
+
+#include "TerrainPass.h"
+
+#include <complex.h>
+#include <ctime>
+#include <numbers>
+
+#include "Core/FileIO.h"
+#include "Renderer/Lighting.h"
+#include "Renderer/Primitives.h"
+#include "Renderer/Passes/Bodies/BodyPass.h"
+#include "Simulation/Body.h"
+
+namespace Caelus
+{
+    TerrainPass::TerrainPass(Renderer& renderer) : m_renderer(renderer)
+    {
+        MeshData md = createPlaneMesh(32);
+        m_planeMesh = m_renderer.createMesh(md.Vertices, md.Indices);
+
+        auto vertCode = readFile("shaders/triangle.vert.spv");
+        auto fragCode = readFile("shaders/triangle.frag.spv");
+
+        VkShaderModule vertModule = createShaderModule(renderer.context().device, vertCode);
+        VkShaderModule fragModule = createShaderModule(renderer.context().device, fragCode);
+
+        PipelineDesc mainDesc{
+            .vert = vertModule,
+            .frag = fragModule,
+            .vertexStride = sizeof(Vertex),
+            .pushConstantSize = sizeof(Consts),
+            .setLayouts = {renderer.textureSetLayout(), renderer.textureSetLayout(), renderer.occluderBuffer().descriptorSetLayout()},
+        };
+        createPipeline(renderer.context().device, renderer.swapChain().HDRFormat, mainDesc, m_pipelineLayout, m_pipeline);
+        createPipeline(renderer.context().device, renderer.swapChain().HDRFormat, mainDesc, m_wireframePipelineLayout, m_wireframePipeline, VK_POLYGON_MODE_LINE);
+
+        vkDestroyShaderModule(renderer.context().device, vertModule, nullptr);
+        vkDestroyShaderModule(renderer.context().device, fragModule, nullptr);
+    }
+
+    void TerrainPass::update()
+    {
+        //Like update the quadtrees and store all leaf nodes to be drawn
+    }
+
+    void TerrainPass::record(VkCommandBuffer& cmd, const Body& body, const FrameData& frameData, bool wireFrame)
+    {
+        Consts consts = {};
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, wireFrame ? m_wireframePipeline : m_pipeline);
+
+        VkDescriptorSet occDescriptorSet[1] = {m_renderer.occluderBuffer().binding()};
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 2, 1, occDescriptorSet, 0, nullptr);
+
+        const Math::Vector3 renderPos = toRenderSpace(body.worldPosition, frameData.camPos);
+        const float r = body.radius;
+
+        Math::Matrix4x4 model = translate(renderPos) * Math::scale(Math::Vector3(r, r, r));
+        Math::Matrix4x4 matrix = frameData.viewProj * model;
+
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) consts.matrix[i][j] = matrix.m[i][j];
+
+        consts.bodyPosRadius = {renderPos.x, renderPos.y, renderPos.z, body.radius};
+
+        const float emissive = body.emissive ? 1 : 0;
+        consts.sunPosEmissive = {frameData.sunRenderPos.x, frameData.sunRenderPos.y, frameData.sunRenderPos.z, emissive};
+
+        consts.spin[0] = 0;
+        consts.spin[1] = 0;
+
+        if (emissive) consts.E = GetBrightnessFromWorldPos({0, body.radius, 0}, frameData.exposure) / std::numbers::pi;
+        else consts.E = GetBrightnessFromWorldPos(body.worldPosition, frameData.exposure);
+
+        const auto& tex = m_renderer.whiteTexture();
+        Textures::Texture atmoTex;
+
+        if (!body.atmosphereParams) atmoTex = m_renderer.whiteTexture();
+        else atmoTex = m_renderer.whiteTexture();
+
+        VkDescriptorSet descriptors[2] = {tex.descriptorSet, atmoTex.descriptorSet};
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 0, 2, descriptors, 0, nullptr);
+
+        vkCmdPushConstants(cmd, m_pipelineLayout,
+                           VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Consts),
+                           &consts);
+        Renderer::drawMesh(cmd, m_planeMesh);
+    }
+
+    void TerrainPass::destroy()
+    {
+        m_renderer.destroyMesh(m_planeMesh);
+        vkDestroyPipeline(m_renderer.context().device, m_pipeline, nullptr);
+        vkDestroyPipelineLayout(m_renderer.context().device, m_pipelineLayout, nullptr);
+
+        vkDestroyPipeline(m_renderer.context().device, m_wireframePipeline, nullptr);
+        vkDestroyPipelineLayout(m_renderer.context().device, m_wireframePipelineLayout, nullptr);
+    }
+} // Caelus

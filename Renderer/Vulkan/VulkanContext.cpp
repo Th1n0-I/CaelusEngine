@@ -115,6 +115,7 @@ namespace Caelus {
         deviceFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         deviceFeatures.pNext = &features;
         deviceFeatures.features.dualSrcBlend = VK_TRUE;
+        deviceFeatures.features.fillModeNonSolid = VK_TRUE;
 
         const char* deviceExtensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 

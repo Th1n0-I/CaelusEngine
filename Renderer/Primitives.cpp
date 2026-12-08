@@ -5,6 +5,7 @@
 #include "Primitives.h"
 
 #include "tracy/Tracy.hpp"
+#include "Vulkan/Mesh.h"
 
 namespace Caelus {
     MeshData createCubeSphere(int resolution) {
@@ -54,6 +55,40 @@ namespace Caelus {
                 }
             }
         }
+        return md;
+    }
+
+    MeshData createPlaneMesh(const int res)
+    {
+        const int R = res + 1;
+        MeshData md{};
+
+        for (int x = 0; x <= res; x++)
+        {
+            float posX = static_cast<float>(x) / static_cast<float>(res) - 0.5f;
+            for (int y = 0; y <= res; y++)
+            {
+                float posY = static_cast<float>(y) / static_cast<float>(res) - 0.5f;
+                md.Vertices.push_back({posX, 0.5f, posY});
+            }
+        }
+
+        for (int x = 0; x < res; x++)
+        {
+            for (int y = 0; y < res; y++)
+            {
+                const int indx = x * R + y;
+
+                md.Indices.push_back(indx);
+                md.Indices.push_back(indx + 1);
+                md.Indices.push_back(indx + R);
+
+                md.Indices.push_back(indx + R + 1);
+                md.Indices.push_back(indx + R);
+                md.Indices.push_back(indx + 1);
+            }
+        }
+
         return md;
     }
 } // Caelus

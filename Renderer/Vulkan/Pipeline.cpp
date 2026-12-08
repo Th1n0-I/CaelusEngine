@@ -28,7 +28,7 @@ namespace Caelus {
     }
     
     bool createPipeline(const VkDevice& device, VkFormat format, const PipelineDesc& desc,
-                    VkPipelineLayout& layout, VkPipeline& pipeline){
+                    VkPipelineLayout& layout, VkPipeline& pipeline, VkPolygonMode polygonMode) {
         VkPipelineShaderStageCreateInfo stages[2]{};
         
         stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -74,7 +74,7 @@ namespace Caelus {
 
         VkPipelineRasterizationStateCreateInfo rasterizationInfo{};
         rasterizationInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-        rasterizationInfo.polygonMode = VK_POLYGON_MODE_FILL;
+        rasterizationInfo.polygonMode = polygonMode;
         rasterizationInfo.cullMode = VK_CULL_MODE_NONE;
         rasterizationInfo.frontFace = VK_FRONT_FACE_CLOCKWISE;
         rasterizationInfo.lineWidth = 1.0f;

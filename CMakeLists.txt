@@ -79,7 +79,11 @@ add_executable(CaelusEngine main.cpp
         Renderer/Lighting.cpp
         Renderer/Lighting.h
         Renderer/Passes/ToneMap/TonemapPass.cpp
-        Renderer/Passes/ToneMap/TonemapPass.h)
+        Renderer/Passes/ToneMap/TonemapPass.h
+        Renderer/Passes/Terrain/TerrainPass.cpp
+        Renderer/Passes/Terrain/TerrainPass.h
+        Terrain/QuadTree.cpp
+        Terrain/QuadTree.h)
 target_link_libraries(CaelusEngine PRIVATE glfw Vulkan::Vulkan imgui TracyClient)
 target_include_directories(CaelusEngine PRIVATE ${stb_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
 

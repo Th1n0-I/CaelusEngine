@@ -21,6 +21,10 @@ namespace Caelus
     void getEclipseOccluderList(const std::vector<Body>& bodies, const FrameData& frameData, OccluderConstants& occluderConstants) {
         ZoneScopedN("Eclipse Culling");
 
+        occluderConstants.info[0] = 0;
+
+        occluderConstants.sunPosInfo = {frameData.sunRenderPos.x, frameData.sunRenderPos.y, frameData.sunRenderPos.z, bodies[0].radius};
+
         auto added = std::vector(bodies.size(), false);
         for (int i = 0; i < bodies.size(); i++) {
             const auto& body1 = bodies[i]; // Body which is being eclipsed

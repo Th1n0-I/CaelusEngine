@@ -28,7 +28,7 @@ namespace Caelus {
     VkShaderModule createShaderModule(const VkDevice& device, const std::vector<char>& code);
 
     bool createPipeline(const VkDevice& device, VkFormat format, const PipelineDesc& desc,
-                        VkPipelineLayout& layout, VkPipeline& pipeline);
+                        VkPipelineLayout& layout, VkPipeline& pipeline, VkPolygonMode polygonMode = VK_POLYGON_MODE_FILL);
 } // Caelus
 
 #endif //CAELUSENGINE_PIPELINE_H

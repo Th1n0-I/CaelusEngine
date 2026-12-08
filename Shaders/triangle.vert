@@ -15,7 +15,8 @@ layout(push_constant) uniform Consts{
 } pc;
 
 void main(){
-    gl_Position = pc.matrix * vec4(inPosition, 1.0);
-    fragNormal = inPosition;
-    fragPos = pc.bodyPosRadius.xyz + pc.bodyPosRadius.w * inPosition;
+    vec3 nInPos = normalize(inPosition);
+    gl_Position = pc.matrix * vec4(nInPos, 1.0);
+    fragNormal = nInPos;
+    fragPos = pc.bodyPosRadius.xyz + pc.bodyPosRadius.w * nInPos;
 }

@@ -15,6 +15,7 @@ namespace Caelus {
     };
 
     MeshData createCubeSphere(int resolution);
+    MeshData createPlaneMesh( int resolution);
 } // Caelus
 
 #endif //CAELUSENGINE_PRIMITIVES_H

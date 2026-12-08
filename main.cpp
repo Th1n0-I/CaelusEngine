@@ -28,6 +28,7 @@
 #include "Math/Math.h"
 #include "stb_image.h"
 #include "Renderer/Lighting.h"
+#include "Renderer/Passes/Terrain/TerrainPass.h"
 #include "Renderer/Passes/ToneMap/TonemapPass.h"
 
 using namespace Caelus::Math;
@@ -77,6 +78,7 @@ int main() {
     Caelus::BodyPass bodyPass(renderer, bodies);
     Caelus::AtmospherePass atmoPass(renderer, bodies);
     Caelus::TonemapPass tonemapPass(renderer);
+    Caelus::TerrainPass terrainPass(renderer);
 
     // The context, whatever that is
     ImGui::CreateContext();
@@ -151,7 +153,7 @@ int main() {
     float EV = 15;
     std::string overlayText;
     float overlayTimer = 0.0f, starLuminance = 1.0f;
-    bool drawOrbits = true, drawLabels = true;
+    bool drawOrbits = true, drawLabels = true, drawTerrainAsWireframe = false;
     
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
@@ -249,6 +251,12 @@ int main() {
             if (ImGui::BeginMenu("UI")) {
                 ImGui::Checkbox("Orbit Lines", &drawOrbits);
                 ImGui::Checkbox("Planet Labels", &drawLabels);
+                ImGui::EndMenu();
+            }
+
+            if (ImGui::BeginMenu("Terrain"))
+            {
+                ImGui::Checkbox("Wireframe", &drawTerrainAsWireframe);
                 ImGui::EndMenu();
             }
             ImGui::EndMainMenuBar();
@@ -367,15 +375,13 @@ int main() {
         if (cmd == VK_NULL_HANDLE) continue;
 
         Caelus::OccluderConstants occluderConstants{};
-        occluderConstants.info[0] = 0;
-        
-        occluderConstants.sunPosInfo = {frameData.sunRenderPos.x, frameData.sunRenderPos.y, frameData.sunRenderPos.z, bodies[0].radius};
 
         Caelus::getEclipseOccluderList(bodies, frameData, occluderConstants);
 
         memcpy(OccluderBuffer.mapped, &occluderConstants, sizeof(Caelus::OccluderConstants));
         
         bodyPass.record(cmd, bodies, frameData, atmoPass.groundTransmittanceTextures(), starLuminance, time);
+        terrainPass.record(cmd, bodies[3], frameData, drawTerrainAsWireframe);
         orbitPass.record(cmd, frameData);
         atmoPass.record(bodies, frameData, camera);
         
@@ -401,6 +407,9 @@ int main() {
     bodyPass.destroy();
     atmoPass.destroy();
     tonemapPass.destroy();
+    terrainPass.destroy();
+
+    renderer.destroyBuffer(OccluderBuffer);
 
     ImGui_ImplVulkan_Shutdown();
     ImGui_ImplGlfw_Shutdown();
