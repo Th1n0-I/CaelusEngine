@@ -65,11 +65,11 @@ namespace Caelus {
 
         for (int x = 0; x <= res; x++)
         {
-            float posX = static_cast<float>(x) / static_cast<float>(res) - 0.5f;
+            float posX = static_cast<float>(x) / static_cast<float>(res);
             for (int y = 0; y <= res; y++)
             {
-                float posY = static_cast<float>(y) / static_cast<float>(res) - 0.5f;
-                md.Vertices.push_back({posX, 0.5f, posY});
+                float posY = static_cast<float>(y) / static_cast<float>(res);
+                md.Vertices.push_back({posX, 0.0f, posY});
             }
         }
 

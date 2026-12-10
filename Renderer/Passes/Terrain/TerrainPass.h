@@ -9,15 +9,23 @@
 #include "Renderer/FrameData.h"
 #include "Renderer/Renderer.h"
 #include "Simulation/Body.h"
+#include "Terrain/QuadTree.h"
 
 namespace Caelus
 {
+    struct TerrainConsts {
+        float matrix[4][4];
+        Math::Vector4 bodyPosRadius;
+        Math::Vector4 sunPosE;
+        Math::Vector2 corner; float size; int face;
+    };
+
     class TerrainPass
     {
     public:
         TerrainPass() = delete;
 
-        explicit TerrainPass(Renderer& renderer);
+        explicit TerrainPass(Renderer& renderer, Body& body);
         void update();
         void record(VkCommandBuffer& cmd, const Body& body, const FrameData& frameData, bool wireFrame = false);
         void destroy();
@@ -30,6 +38,8 @@ namespace Caelus
 
         VkPipeline m_wireframePipeline;
         VkPipelineLayout m_wireframePipelineLayout;
+
+        QuadTree m_tree;
     };
 } // Caelus
 

@@ -64,10 +64,16 @@ namespace Caelus::Math {
 
     static Vector3 normalize(const Vector3& a) { return {a / a.length()}; }
 
+    inline float distance(const Vector3& a, const Vector3& b) {
+        Vector3 c = {b.x - a.x, b.y - a.y, b.z - a.z};
+        return c.length();
+    }
+
     struct Vector2 {
         float x, y;
 
         Vector2 operator+(const Vector2& b) const { return {.x = x + b.x, .y = y + b.y}; }
+        Vector2 operator+(const float& b) const { return {.x = x + b,    .y = y + b}; }
         Vector2 operator-(const Vector2& b) const { return {.x = x - b.x, .y = y - b.y}; }
         Vector2 operator*(const float& b) const { return {.x = x * b, .y = y * b}; }
         Vector2 operator*(const Vector2& b) const { return {.x = x * b.x, .y = y * b.y}; }

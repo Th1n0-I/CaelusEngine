@@ -78,7 +78,7 @@ int main() {
     Caelus::BodyPass bodyPass(renderer, bodies);
     Caelus::AtmospherePass atmoPass(renderer, bodies);
     Caelus::TonemapPass tonemapPass(renderer);
-    Caelus::TerrainPass terrainPass(renderer);
+    Caelus::TerrainPass terrainPass(renderer, bodies[3]);
 
     // The context, whatever that is
     ImGui::CreateContext();

@@ -16,13 +16,14 @@
 
 namespace Caelus
 {
-    TerrainPass::TerrainPass(Renderer& renderer) : m_renderer(renderer)
+    TerrainPass::TerrainPass(Renderer& renderer, Body& body) : m_renderer(renderer), m_tree(QuadTree(body))
     {
+
         MeshData md = createPlaneMesh(32);
         m_planeMesh = m_renderer.createMesh(md.Vertices, md.Indices);
 
-        auto vertCode = readFile("shaders/triangle.vert.spv");
-        auto fragCode = readFile("shaders/triangle.frag.spv");
+        auto vertCode = readFile("shaders/Terrain.vert.spv");
+        auto fragCode = readFile("shaders/Terrain.frag.spv");
 
         VkShaderModule vertModule = createShaderModule(renderer.context().device, vertCode);
         VkShaderModule fragModule = createShaderModule(renderer.context().device, fragCode);
@@ -34,6 +35,8 @@ namespace Caelus
             .pushConstantSize = sizeof(Consts),
             .setLayouts = {renderer.textureSetLayout(), renderer.textureSetLayout(), renderer.occluderBuffer().descriptorSetLayout()},
         };
+
+        m_pipeline = nullptr; m_pipelineLayout = nullptr; m_wireframePipeline = nullptr; m_wireframePipelineLayout = nullptr;
         createPipeline(renderer.context().device, renderer.swapChain().HDRFormat, mainDesc, m_pipelineLayout, m_pipeline);
         createPipeline(renderer.context().device, renderer.swapChain().HDRFormat, mainDesc, m_wireframePipelineLayout, m_wireframePipeline, VK_POLYGON_MODE_LINE);
 
@@ -48,7 +51,7 @@ namespace Caelus
 
     void TerrainPass::record(VkCommandBuffer& cmd, const Body& body, const FrameData& frameData, bool wireFrame)
     {
-        Consts consts = {};
+        TerrainConsts consts = {};
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, wireFrame ? m_wireframePipeline : m_pipeline);
 
         VkDescriptorSet occDescriptorSet[1] = {m_renderer.occluderBuffer().binding()};
@@ -65,13 +68,12 @@ namespace Caelus
         consts.bodyPosRadius = {renderPos.x, renderPos.y, renderPos.z, body.radius};
 
         const float emissive = body.emissive ? 1 : 0;
-        consts.sunPosEmissive = {frameData.sunRenderPos.x, frameData.sunRenderPos.y, frameData.sunRenderPos.z, emissive};
+        consts.sunPosE = {frameData.sunRenderPos.x, frameData.sunRenderPos.y, frameData.sunRenderPos.z, emissive};
 
-        consts.spin[0] = 0;
-        consts.spin[1] = 0;
+        consts.sunPosE.w = GetBrightnessFromWorldPos(body.worldPosition, frameData.exposure);
 
-        if (emissive) consts.E = GetBrightnessFromWorldPos({0, body.radius, 0}, frameData.exposure) / std::numbers::pi;
-        else consts.E = GetBrightnessFromWorldPos(body.worldPosition, frameData.exposure);
+        consts.corner = {-1, -1};
+        consts.size = 2;
 
         const auto& tex = m_renderer.whiteTexture();
         Textures::Texture atmoTex;
@@ -82,10 +84,17 @@ namespace Caelus
         VkDescriptorSet descriptors[2] = {tex.descriptorSet, atmoTex.descriptorSet};
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 0, 2, descriptors, 0, nullptr);
 
-        vkCmdPushConstants(cmd, m_pipelineLayout,
+        const auto& leaves = m_tree.getLeaves(frameData.camPos);
+        for (auto& leaf : leaves)
+        {
+            consts.face = leaf.face;
+            consts.corner = leaf.corner;
+            consts.size = leaf.size;
+            vkCmdPushConstants(cmd, m_pipelineLayout,
                            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Consts),
                            &consts);
-        Renderer::drawMesh(cmd, m_planeMesh);
+            Renderer::drawMesh(cmd, m_planeMesh);
+        }
     }
 
     void TerrainPass::destroy()
