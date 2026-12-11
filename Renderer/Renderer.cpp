@@ -51,6 +51,9 @@ namespace Caelus {
         }
         m_hdrTexture.view = swapChain().HDRView;
         updateTextureDescriptor(m_hdrTexture);
+
+        m_depthTexture.view = swapChain().depthView;
+        updateTextureDescriptor(m_depthTexture);
         
         printf("Successfully resized swapChain!\n");
     }
@@ -292,12 +295,12 @@ namespace Caelus {
         return tex;
     }
 
-    void Renderer::createTextureDescriptor(Textures::Texture& tex, VkSamplerAddressMode addressU, VkSamplerAddressMode addressV)
+    void Renderer::createTextureDescriptor(Textures::Texture& tex, VkSamplerAddressMode addressU, VkSamplerAddressMode addressV, VkFilter filter)
     {
         VkSamplerCreateInfo sampler{};
         sampler.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-        sampler.magFilter = VK_FILTER_LINEAR;
-        sampler.minFilter = VK_FILTER_LINEAR;
+        sampler.magFilter = filter;
+        sampler.minFilter = filter;
         sampler.addressModeU = addressU;
         sampler.addressModeV = addressV;
         sampler.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
@@ -389,7 +392,7 @@ namespace Caelus {
             .alphaBlend = true,
             .pushConstantSize = constsSize,
             .setLayouts = descriptorSetLayouts,
-            .depthFormat = renderToHDR ? VK_FORMAT_D32_SFLOAT : VK_FORMAT_UNDEFINED,
+            .depthFormat = VK_FORMAT_UNDEFINED,
         };
         
         createPipeline(m_context.device, renderToHDR ? m_swapChain.HDRFormat : m_swapChain.format, desc, s.layout, s.pipeline);
@@ -498,19 +501,11 @@ namespace Caelus {
 
         m_renderFinished = std::vector<VkSemaphore>(m_swapChain.images.size());
         for (auto& s : m_renderFinished) { vkCreateSemaphore(m_context.device, &semaphoreInfo, nullptr, &s); }
-        
 
-        
-
-        
         VkDescriptorPoolSize descriptorPoolSize{
             .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
             .descriptorCount = 64
         };
-
-        
-
-
 
         VkDescriptorPoolSize uniformPoolSize{
             .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
@@ -548,6 +543,9 @@ namespace Caelus {
 
         m_hdrTexture.view = swapChain.HDRView;
         createTextureDescriptor(m_hdrTexture, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+
+        m_depthTexture.view = swapChain.depthView;
+        createTextureDescriptor(m_depthTexture, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_FILTER_NEAREST);
 
         unsigned char white[4] = {255, 255, 255, 255};
         unsigned char black[4] = {0, 0, 0, 255};
@@ -629,7 +627,7 @@ namespace Caelus {
         depthAttachmentInfo.imageView = m_swapChain.depthView;
         depthAttachmentInfo.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
         depthAttachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        depthAttachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        depthAttachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
         depthAttachmentInfo.clearValue.depthStencil = {.depth = 0.0f, .stencil = 0};
         //? Clear to 0 since reverse z uses 0 as furthest away.
 
@@ -655,6 +653,48 @@ namespace Caelus {
 
 
         return m_cmd;
+    }
+
+    void Renderer::endGeometry()
+    {
+        vkCmdEndRendering(m_cmd);
+
+        VkImageMemoryBarrier2 depthToSrc{};
+        depthToSrc.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+        depthToSrc.srcAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        depthToSrc.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT ;
+        depthToSrc.srcStageMask = VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+        depthToSrc.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+        depthToSrc.oldLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+        depthToSrc.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        depthToSrc.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        depthToSrc.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        depthToSrc.image = m_swapChain.depthImage;
+        depthToSrc.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0,
+            .layerCount = 1};
+
+        VkImageMemoryBarrier2 toCopy[1] = {depthToSrc};
+        VkDependencyInfo dep{};
+        dep.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+        dep.imageMemoryBarrierCount = 1;
+        dep.pImageMemoryBarriers = toCopy;
+        vkCmdPipelineBarrier2(m_cmd, &dep);
+
+        VkRenderingAttachmentInfo colorAttachmentInfo{};
+        colorAttachmentInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+        colorAttachmentInfo.imageView = m_swapChain.HDRView;
+        colorAttachmentInfo.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        colorAttachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+        colorAttachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+
+        VkRenderingInfo renderInfo{};
+        renderInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+        renderInfo.renderArea = {.offset = {.x = 0, .y = 0}, .extent = m_swapChain.extent};
+        renderInfo.layerCount = 1;
+        renderInfo.colorAttachmentCount = 1;
+        renderInfo.pColorAttachments = &colorAttachmentInfo;
+
+        vkCmdBeginRendering(m_cmd, &renderInfo);
     }
 
     void Renderer::endScene() {

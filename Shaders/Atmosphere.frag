@@ -31,13 +31,14 @@ layout(set = 3, binding = 0) uniform Atmo{
 
 layout(set = 0, binding = 0) uniform sampler2D sunRayLUT;
 layout(set = 1, binding = 0) uniform sampler2D multiscatterLUT;
+layout(set = 4, binding = 0) uniform sampler2D depthTex;
 
 mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1,0,0,  0,c,s,  0,-s,c); }
 mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c,0,-s, 0,1,0,  s,0,c); }
 
 
 
-vec3 getRayDirection(){
+vec3 getRayDirection(out float rayLength){
     vec3 rayDir;
     vec2 ndc = (uv - 0.5) * 2.0;
     
@@ -48,6 +49,9 @@ vec3 getRayDirection(){
     float deltaX = f * aspect * ndc.x;
     
     vec3 newPos = vec3(deltaX, deltaY, -1.0);
+
+    rayLength = length(newPos);
+
     newPos = normalize(newPos);
     
     mat3 mat = rotY(pc.camera.y) * rotX(-pc.camera.x);
@@ -75,18 +79,14 @@ vec2 raySphereIntersect(vec3 rayDir, vec3 rayStart, float sphereRadius){
     return vec2(min(t1, t2), max(t1, t2));
 }
 
-vec2 getDoubleSphereIntersect(vec2 big, vec2 small){
-    
+vec2 getDoubleSphereIntersect(vec2 big, float depth){
     if(big == vec2(0, 0)) return vec2(0, 0);
-    if(big.y <= 0) return vec2(0, 0);
-    if(small == vec2(0, 0)) {
-        if(big.x < 0) return vec2(0, big.y);
-        else return big;
-    } else {
-        if(small.y < 0) return vec2(0, big.y);
-        if(big.x < 0) return vec2(0, small.x);
-        else return vec2(big.x, small.x);
-    }
+    float start = max(big.x, 0);
+    float end = 0;
+    if(depth == -1) end = big.y;
+    else end = min(big.y, depth);
+    if (end <= start) return vec2(0, 0);
+    return vec2(start, end);
 }
 
 vec3 densityAtPoint(vec3 point){
@@ -124,16 +124,26 @@ float IGN(vec2 uv){
 void main(){
     singleAtmoParams currentAtmo = atmo.atmos[pc.indx];
 
+    float forwardDistance = 0.1 / textureLod(depthTex, uv, 0).x;
+
+    float depth = 0;
 
     outColor = vec4(0, 0, 0, 1);
     outAlpha = vec4(1, 1, 1, 0);
     vec3 mieExtinction = currentAtmo.MieBeta + currentAtmo.mieAbsorption;
     
     //-Setup-//
-    vec3 raydir = getRayDirection();
-    vec2 innerIntersect = raySphereIntersect(raydir, vec3(0, 0, 0), currentAtmo.Radius);
+    float rayMagnitute;
+    vec3 raydir = getRayDirection(rayMagnitute);
+
+    if(isnan(forwardDistance) || isinf(forwardDistance)){
+        depth = -1;
+    } else{
+        depth = forwardDistance * rayMagnitute;
+    }
+
     vec2 outerIntersect = raySphereIntersect(raydir, vec3(0, 0, 0), currentAtmo.Radius + currentAtmo.atmosphereHeight);
-    vec2 Intersect = getDoubleSphereIntersect(outerIntersect, innerIntersect);
+    vec2 Intersect = getDoubleSphereIntersect(outerIntersect, depth);
     if(Intersect == vec2(0, 0)) return;
     
     float tc = clamp(dot(pc.BodyPosition, raydir), Intersect.x, Intersect.y);
@@ -211,7 +221,9 @@ void main(){
     vec3 multi = inScatteredMS * pc.E;
 
     vec3 transmittance = exp(-(currentAtmo.Rayleigh * viewRayOpticalDepth.x + mieExtinction * viewRayOpticalDepth.y + currentAtmo.ozoneAbsorption * viewRayOpticalDepth.z));
-    
+
+
+
     outColor = vec4(rayleigh + mie + multi, 0);
     outAlpha = vec4(transmittance, 0);
 }

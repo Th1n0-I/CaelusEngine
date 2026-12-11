@@ -26,7 +26,7 @@ namespace Caelus{
         m_dynamicBuffer = m_renderer.createDynamicBuffer(sizeof(AtmoUboConsts), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
 
         auto code = readFile("shaders/Atmosphere.frag.spv");
-        m_shader = renderer.createFullScreenShader(code, sizeof(AtmosphereConstants), std::vector{renderer.textureSetLayout(), renderer.textureSetLayout(), renderer.occluderBuffer().descriptorSetLayout(), m_uniformBuffer.descriptorSetLayout()} ,VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_SRC1_COLOR, true);
+        m_shader = renderer.createFullScreenShader(code, sizeof(AtmosphereConstants), std::vector{renderer.textureSetLayout(), renderer.textureSetLayout(), renderer.occluderBuffer().descriptorSetLayout(), m_uniformBuffer.descriptorSetLayout(), renderer.textureSetLayout()} ,VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_SRC1_COLOR, true);
 
         VkDescriptorBufferInfo bufferInfo{
             .buffer = m_dynamicBuffer.handle,
@@ -106,8 +106,8 @@ namespace Caelus{
 
 
             {
-                VkDescriptorSet descSet[2] = {m_renderer.occluderBuffer().binding(), m_uniformBuffer.binding()};
-                vkCmdBindDescriptorSets(m_renderer.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, m_shader.layout, 2, 2, descSet, 0, nullptr);
+                VkDescriptorSet descSet[3] = {m_renderer.occluderBuffer().binding(), m_uniformBuffer.binding(), m_renderer.depthTexture().descriptorSet};
+                vkCmdBindDescriptorSets(m_renderer.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, m_shader.layout, 2, 3, descSet, 0, nullptr);
             }
 
             Caelus::AtmosphereConstants atmoConsts{};

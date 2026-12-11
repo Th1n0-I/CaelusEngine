@@ -39,7 +39,7 @@ namespace Caelus
 
         float dist = getDistanceFromNode(cameraPos, node);
 
-        if (node.children.empty() && dist < m_body.radius * node.size && node.depth < 10)
+        if (node.children.empty() && dist < m_body.radius * node.size && node.depth < 12)
         {
             node.children = {
                 {{}, node.corner, node.size / 2, node.face, node.depth + 1},

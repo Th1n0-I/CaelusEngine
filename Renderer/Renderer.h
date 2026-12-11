@@ -36,6 +36,7 @@ namespace Caelus {
         [[nodiscard]] const std::vector<VkSemaphore>& renderFinished() const { return m_renderFinished; }
         [[nodiscard]] uint32_t imageIndex() const { return m_imageIndex; }
         [[nodiscard]] Textures::Texture hdrTexture() const { return m_hdrTexture; }
+        [[nodiscard]] Textures::Texture depthTexture() const { return m_depthTexture; }
         [[nodiscard]] VkDescriptorSetLayout textureSetLayout() const { return m_textureSetLayout; }
 
         [[nodiscard]] UniformBuffer occluderBuffer() const { return m_occluderUniformBuffer; }
@@ -44,6 +45,7 @@ namespace Caelus {
         [[nodiscard]] Textures::Texture blackTexture() const { return m_blackTexture; }
 
         VkCommandBuffer beginFrame(const float clearColor[4]);
+        void endGeometry();
         void endScene();
         void endFrame();
 
@@ -55,7 +57,7 @@ namespace Caelus {
 
         Textures::Texture createTexture(const char* path);
         Textures::Texture createTexture(const void* pixels, int width, int height, VkFormat format, uint32_t bytesPerTexel, VkSamplerAddressMode addressU, VkSamplerAddressMode addressV);
-        void createTextureDescriptor(Textures::Texture& tex, VkSamplerAddressMode addressU, VkSamplerAddressMode addressV);
+        void createTextureDescriptor(Textures::Texture& tex, VkSamplerAddressMode addressU, VkSamplerAddressMode addressV, VkFilter filter = VK_FILTER_LINEAR);
         void updateTextureDescriptor(Textures::Texture& tex);
         void destroyTexture(Textures::Texture& tex);
         Mesh createMesh(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices);
@@ -88,6 +90,7 @@ namespace Caelus {
         UniformBuffer m_occluderUniformBuffer;
 
         Textures::Texture m_hdrTexture;
+        Textures::Texture m_depthTexture;
 
         uint32_t m_imageIndex = 0;
 

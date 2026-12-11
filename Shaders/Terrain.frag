@@ -2,7 +2,9 @@
 
 layout(location = 0) in vec3 fragNormal;
 layout(location = 1) in vec3 fragPos;
+layout(location = 2) in float fragHeight;
 layout(location = 0) out vec4 outColor;
+
 
 layout(push_constant) uniform Consts{
     mat4 matrix;
@@ -30,6 +32,9 @@ void main(){
     vec4 texCol = vec4(texture(starMap, vec2(1.0 - uv.x, uv.y)).rgb, 1.0);
 
     vec3 baseCol = texCol.rgb;
+
+    if(fragHeight <= 0) baseCol = vec3(0, 0,   1);
+    else baseCol = vec3(0, 1, 0);
 
     vec3 toSun = normalize(pc.sunPosE.xyz - fragPos);
 

@@ -383,6 +383,9 @@ int main() {
         bodyPass.record(cmd, bodies, frameData, atmoPass.groundTransmittanceTextures(), starLuminance, time);
         terrainPass.record(cmd, bodies[3], frameData, drawTerrainAsWireframe);
         orbitPass.record(cmd, frameData);
+
+        renderer.endGeometry(); 
+
         atmoPass.record(bodies, frameData, camera);
         
         renderer.endScene();
