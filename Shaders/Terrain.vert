@@ -102,7 +102,7 @@ void main(){
     vec3 unitSpherePosOffsetU = normalize(cubePosOffsetU);
     vec3 unitSpherePosOffsetV = normalize(cubePosOffsetV);
 
-    float terrainFreq = 0.5;
+    float terrainFreq = 10;
     int terrainOct = 10;
     float terrainHeight = 50000;
 

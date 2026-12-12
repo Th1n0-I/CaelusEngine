@@ -305,7 +305,7 @@ int main() {
                 else body.worldPosition = bodies[body.parent].worldPosition + body.localPosition;
             }
 
-            camera.Follow(bodies[followIndex].worldPosition + WorldPos{ bodies[followIndex].radius + 2, 0, 0});
+            camera.Follow(bodies[followIndex].worldPosition + WorldPos{ 0, 0,bodies[followIndex].radius + 2});
         }
         const float aspect = static_cast<float>(renderer.swapChain().extent.width)
             / static_cast<float>(renderer.swapChain().extent.height);

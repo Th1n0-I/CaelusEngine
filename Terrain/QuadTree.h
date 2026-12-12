@@ -16,6 +16,8 @@ namespace Caelus
         float size;
         int face;
         int depth;
+        Math::Vector3 BoundingBoxMin;
+        Math::Vector3 BoundingBoxMax;
     };
 
     class QuadTree
@@ -25,6 +27,9 @@ namespace Caelus
         QuadTree(Body& body);
         std::vector<Node> getLeaves(Math::WorldPos cameraPos);
     private:
+        Node makeNode(Math::Vector2 corner, float size, int face, int depth);
+        Math::Vector3 getNodeBodyRelativeWorldPos(Node& node, Math::Vector2 uv);
+        
         std::vector<Node> searchNode(Node& node, Math::Vector3 cameraPos);
         float getDistanceFromNode(Math::Vector3 bodyRelativeWorldPos, Node& node);
 

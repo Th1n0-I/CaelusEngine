@@ -32,7 +32,7 @@ namespace Caelus
             .vert = vertModule,
             .frag = fragModule,
             .vertexStride = sizeof(Vertex),
-            .pushConstantSize = sizeof(Consts),
+            .pushConstantSize = sizeof(TerrainConsts),
             .setLayouts = {renderer.textureSetLayout(), renderer.textureSetLayout(), renderer.occluderBuffer().descriptorSetLayout()},
         };
 
@@ -91,7 +91,7 @@ namespace Caelus
             consts.corner = leaf.corner;
             consts.size = leaf.size;
             vkCmdPushConstants(cmd, m_pipelineLayout,
-                           VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Consts),
+                           VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(TerrainConsts ),
                            &consts);
             Renderer::drawMesh(cmd, m_planeMesh);
         }

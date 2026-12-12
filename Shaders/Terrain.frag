@@ -33,9 +33,9 @@ void main(){
 
     vec3 baseCol = texCol.rgb;
 
-    if(fragHeight <= 0) baseCol = vec3(0, 0,   1);
-    else baseCol = vec3(0, 1, 0);
-
+    if(fragHeight <= 0) baseCol = vec3(0.196, 0.498, 0.82);
+    else baseCol = vec3(0.114, 0.478, 0.078);
+    
     vec3 toSun = normalize(pc.sunPosE.xyz - fragPos);
 
     vec3 T = texture(atmoTransmittanceLUT, vec2(dot(normal, toSun) * 0.5 + 0.5, 0.5)).rgb;

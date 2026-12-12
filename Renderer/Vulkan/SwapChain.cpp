@@ -167,7 +167,7 @@ namespace Caelus {
         out.format = chosenFormat.format;
         out.extent = extent;
         printf("Successfully created swapchain! width: %u height: %u \n", extent.width, extent.height);
-
+        
         //! CREATE IMAGES AND VIEWS
 
         // Get the amount of images, same double call as always
