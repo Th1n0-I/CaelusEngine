@@ -1,6 +1,8 @@
 # Caelus
 Caelus is a game engine focused on rendering large scale scenes. Such as the entire solar system. To do so it employs multiple methods that improve precision, such as reverse-z depth buffer, camera relative rendering, and world positions in doubles.
 
+![Caelus](Docs/EarthAndMoon.png)
+
 ## Features
 
 - The solar system: The sun, all 8 planets, 20 major moons. Using Keplerian orbits on rails to mimic real orbital motion while keeping time warp cheap.
@@ -29,3 +31,8 @@ Caelus is currently not available to build as it would need you to download text
 - Terrain: frustrum and horizon culling, fixing cracks between LOD levels, terrain on more bodies, and reading heightmap data.
 - Oceans, clouds, and rings.
 - Gameplay elements.
+
+## Gallery
+![Earth terrain](Docs/EarthTerrainTesting.png)
+![SaturnDoubleEclipse](Docs/SaturnDoubleEclipse.png)
+![Venus](Docs/Venus.png)
