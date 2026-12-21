@@ -20,9 +20,6 @@
 #include "GLFW/glfw3.h"
 
 namespace Caelus {
-
-    
-    
     void Renderer::resizeSwapChain(GLFWwindow* window) {
         int width = 0, height = 0;
         glfwGetFramebufferSize(window, &width, &height);
@@ -526,7 +523,7 @@ namespace Caelus {
             .binding = 0,
             .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
             .descriptorCount = 1,
-            .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
+            .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_VERTEX_BIT,
         };
 
         VkDescriptorSetLayoutCreateInfo layoutInfo{

@@ -105,6 +105,10 @@ namespace Caelus {
             .mieAbsorption = {0.444e-6, 0.444e-6, 0.444e-6},
             .ozoneAbsorption = { 0.650e-6, 1.881e-6, 0.085e-6 }
         };
+        earth.terrainParams = {
+            .heightMapPath =  ASSETS_DIR "/Textures/earth_height.jpg",
+            .maxHeight = 6400,
+        };
 
         // ---- index 5
         Caelus::Body mars;

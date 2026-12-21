@@ -7,6 +7,7 @@
 #include <complex.h>
 #include <ctime>
 #include <numbers>
+#include <stb_image.h>
 
 #include "Core/FileIO.h"
 #include "Renderer/Lighting.h"
@@ -21,6 +22,13 @@ namespace Caelus
 
         MeshData md = createPlaneMesh(32);
         m_planeMesh = m_renderer.createMesh(md.Vertices, md.Indices);
+        
+        int w, h, channels;
+        stbi_uc* heights = stbi_load(body.terrainParams.value().    heightMapPath.c_str(), &w, &h, &channels, STBI_grey);
+        if (!heights) {printf("stb failed: %s\n", stbi_failure_reason()); return;}
+        
+        m_heightMap = renderer.createTexture(heights, w, h, VK_FORMAT_R8_UNORM, 1, VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+        stbi_image_free(heights);
 
         auto vertCode = readFile("shaders/Terrain.vert.spv");
         auto fragCode = readFile("shaders/Terrain.frag.spv");
@@ -33,7 +41,7 @@ namespace Caelus
             .frag = fragModule,
             .vertexStride = sizeof(Vertex),
             .pushConstantSize = sizeof(TerrainConsts),
-            .setLayouts = {renderer.textureSetLayout(), renderer.textureSetLayout(), renderer.occluderBuffer().descriptorSetLayout()},
+            .setLayouts = {renderer.textureSetLayout(), renderer.textureSetLayout(), renderer.occluderBuffer().descriptorSetLayout(), renderer.textureSetLayout()},
         };
 
         m_pipeline = nullptr; m_pipelineLayout = nullptr; m_wireframePipeline = nullptr; m_wireframePipelineLayout = nullptr;
@@ -49,7 +57,7 @@ namespace Caelus
         //Like update the quadtrees and store all leaf nodes to be drawn
     }
 
-    void TerrainPass::record(VkCommandBuffer& cmd, const Body& body, const FrameData& frameData, bool wireFrame)
+    void TerrainPass::record(VkCommandBuffer& cmd, const Body& body, const FrameData& frameData, const std::vector<Textures::Texture>& bodyTextures, const std::vector<Textures::Texture>& groundLUTs, bool wireFrame)
     {
         TerrainConsts consts = {};
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, wireFrame ? m_wireframePipeline : m_pipeline);
@@ -74,16 +82,21 @@ namespace Caelus
 
         consts.corner = {-1, -1};
         consts.size = 2;
-
-        const auto& tex = m_renderer.whiteTexture();
+        
         Textures::Texture atmoTex;
 
         if (!body.atmosphereParams) atmoTex = m_renderer.whiteTexture();
-        else atmoTex = m_renderer.whiteTexture();
+        else atmoTex = groundLUTs[body.atmosphereResourseIndex];
 
-        VkDescriptorSet descriptors[2] = {tex.descriptorSet, atmoTex.descriptorSet};
+        VkDescriptorSet descriptors[2] = {bodyTextures[3].descriptorSet, atmoTex.descriptorSet};
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 0, 2, descriptors, 0, nullptr);
 
+        const TerrainParams& tp = body.terrainParams.value();
+        consts.heightRange = {tp.minHeight, tp.maxHeight};
+        
+        VkDescriptorSet heightSet[1] = {m_heightMap.descriptorSet};
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 3, 1, heightSet, 0, nullptr);
+        
         const auto& leaves = m_tree.getLeaves(frameData.camPos);
         for (auto& leaf : leaves)
         {
@@ -100,6 +113,7 @@ namespace Caelus
     void TerrainPass::destroy()
     {
         m_renderer.destroyMesh(m_planeMesh);
+        m_renderer.destroyTexture(m_heightMap);
         vkDestroyPipeline(m_renderer.context().device, m_pipeline, nullptr);
         vkDestroyPipelineLayout(m_renderer.context().device, m_pipelineLayout, nullptr);
 

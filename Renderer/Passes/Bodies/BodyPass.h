@@ -33,6 +33,7 @@ namespace Caelus
         [[nodiscard]] VkPipeline skyPipeline() const {return m_skyPipeline;}
         [[nodiscard]] VkPipelineLayout pipelineLayout() const { return m_pipelineLayout; }
         [[nodiscard]] VkPipelineLayout skyPipelineLayout() const { return m_skyPipelineLayout; }
+        [[nodiscard]] const std::vector<Textures::Texture>& bodyTextures() const {return m_bodyTextures;}
     private:
         Renderer& m_renderer;
 

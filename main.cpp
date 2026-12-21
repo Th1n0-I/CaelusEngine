@@ -125,6 +125,8 @@ int main() {
     std::vector<Caelus::Textures::Texture> textures;
     
     int followIndex = 3;
+    static float pivotLat = 27.99f;
+    static float pivotLon = 86.93f;
     
     // Uniform buffer - data that doesn't change per draw. Used since push constants don't guarantee more than 128 bytes of data.
     Caelus::Buffer OccluderBuffer = renderer.createDynamicBuffer(sizeof(Caelus::OccluderConstants), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
@@ -228,11 +230,15 @@ int main() {
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Camera")) {
+                
+                
                 for (int i = 0; i < bodies.size(); i++) {
                     if (bodies[i].parent == Caelus::Body::noParent) { drawBodyTree(bodies, i, followIndex, camera); }
                 }
                 ImGui::DragFloat("Sensitivity", &sensitivity, 0.01f);
                 ImGui::DragFloat("Exposure", &EV, 0.01f);
+                ImGui::SliderFloat("pivotLat", &pivotLat, -90.0f, 90.0f);
+                ImGui::SliderFloat("pivotLon", &pivotLon, -180.0f, 180.0f);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Simulation")) {
@@ -304,8 +310,13 @@ int main() {
                 if (body.parent == Caelus::Body::noParent) body.worldPosition = body.localPosition;
                 else body.worldPosition = bodies[body.parent].worldPosition + body.localPosition;
             }
+            
+            const double lat = pivotLat * std::numbers::pi / 180.0f;
+            const double lon = -pivotLon * std::numbers::pi / 180.0f;
+            const WorldPos dir{cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon)};
 
-            camera.Follow(bodies[followIndex].worldPosition + WorldPos{ 0, 0,bodies[followIndex].radius + 2});
+            const double pivotRadius = bodies[followIndex].radius + 7000.0;
+            camera.Follow(bodies[followIndex].worldPosition + dir * pivotRadius);
         }
         const float aspect = static_cast<float>(renderer.swapChain().extent.width)
             / static_cast<float>(renderer.swapChain().extent.height);
@@ -381,7 +392,7 @@ int main() {
         memcpy(OccluderBuffer.mapped, &occluderConstants, sizeof(Caelus::OccluderConstants));
         
         bodyPass.record(cmd, bodies, frameData, atmoPass.groundTransmittanceTextures(), starLuminance, time);
-        terrainPass.record(cmd, bodies[3], frameData, drawTerrainAsWireframe);
+        terrainPass.record(cmd, bodies[3], frameData, bodyPass.bodyTextures(), atmoPass.groundTransmittanceTextures(), drawTerrainAsWireframe);
         orbitPass.record(cmd, frameData);
 
         renderer.endGeometry(); 

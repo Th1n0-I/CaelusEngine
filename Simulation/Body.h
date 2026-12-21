@@ -12,6 +12,12 @@
 #include "Simulation/KeplerOrbit.h"
 
 namespace Caelus {
+    struct TerrainParams {
+        std::string heightMapPath;
+        float minHeight = 0.0f;
+        float maxHeight = 0.0f;
+    };
+    
     struct Body {
         static constexpr int noParent = -1;
 
@@ -29,6 +35,7 @@ namespace Caelus {
         double rotationalPeriod = 0;
         double axialTilt = 0;
         std::optional<AtmosphereParams> atmosphereParams;
+        std::optional<TerrainParams> terrainParams;
         int atmosphereResourseIndex;
     };
 } // Caelus

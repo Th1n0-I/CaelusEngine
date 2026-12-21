@@ -13,11 +13,14 @@
 
 namespace Caelus
 {
+    
     struct TerrainConsts {
         float matrix[4][4];
         Math::Vector4 bodyPosRadius;
         Math::Vector4 sunPosE;
         Math::Vector2 corner; float size; int face;
+        Math::Vector2 heightRange;
+        Math::Vector2 padding;
     };
 
     class TerrainPass
@@ -27,7 +30,7 @@ namespace Caelus
 
         explicit TerrainPass(Renderer& renderer, Body& body);
         void update();
-        void record(VkCommandBuffer& cmd, const Body& body, const FrameData& frameData, bool wireFrame = false);
+        void record(VkCommandBuffer& cmd, const Body& body, const FrameData& frameData, const std::vector<Textures::Texture>& bodyTextures, const std::vector<Textures::Texture>& groundLUTs, bool wireFrame = false);
         void destroy();
     private:
         Renderer& m_renderer;
@@ -38,6 +41,8 @@ namespace Caelus
 
         VkPipeline m_wireframePipeline;
         VkPipelineLayout m_wireframePipelineLayout;
+        
+        Textures::Texture m_heightMap;
 
         QuadTree m_tree;
     };

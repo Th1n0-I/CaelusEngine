@@ -27,14 +27,11 @@ mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c,0,-s, 0,1,0,  s
 
 void main(){
     vec3 normal = normalize(fragNormal);
-    vec2 uv = uvFromDirection(normal);
+    vec2 uv = uvFromDirection(normalize(fragPos));
 
     vec4 texCol = vec4(texture(starMap, vec2(1.0 - uv.x, uv.y)).rgb, 1.0);
 
     vec3 baseCol = texCol.rgb;
-
-    if(fragHeight <= 0) baseCol = vec3(0.196, 0.498, 0.82);
-    else baseCol = vec3(0.114, 0.478, 0.078);
     
     vec3 toSun = normalize(pc.sunPosE.xyz - fragPos);
 
