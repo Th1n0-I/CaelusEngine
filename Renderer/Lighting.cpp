@@ -50,7 +50,7 @@ namespace Caelus
 
                 const auto bodyAngSize = bodies[j].radius / distance(body1.worldPosition, body2.worldPosition);
 
-                if (body1.atmosphereParams.has_value()) threshold = asin((body1.radius + body1.atmosphereParams.value().atmosphereHeight) / distance(body1.worldPosition, body2.worldPosition));
+                if (body1.atmosphereParams.has_value()) threshold = asin((body1.radius + body1.atmosphereParams.value().atmosphereHeight) / distance(body1.worldPosition, body2.worldPosition)) + sunAngSize + bodyAngSize;
                 else threshold = asin((body1.radius) / distance(body1.worldPosition, body2.worldPosition)) + sunAngSize + bodyAngSize;
                 if (threshold < angOfSep) continue;
 

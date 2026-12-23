@@ -48,7 +48,7 @@ namespace Caelus {
         Math::Vector3 BodyPosition; float FOV;
         Math::Vector3 SunPos; float E;
         Math::Vector2 res; Math::Vector2 camera;
-        int indx;
+        Math::Vector3 cameraUp; int indx;
     };
 
     Textures::Texture generateODLUT(int width, int height, AtmosphereParams& params, Renderer& renderer);

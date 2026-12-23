@@ -68,6 +68,10 @@ namespace Caelus::Math {
         Vector3 c = {b.x - a.x, b.y - a.y, b.z - a.z};
         return c.length();
     }
+    
+    static Vector3 cross(const Vector3& a, const Vector3& b) {
+        return {.x = a.y * b.z - a.z * b.y, .y = a.z * b.x - a.x * b.z, .z = a.x * b.y - a.y * b.x};
+    }
 
     struct Vector2 {
         float x, y;

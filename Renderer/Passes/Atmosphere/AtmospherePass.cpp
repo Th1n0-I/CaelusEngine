@@ -115,6 +115,7 @@ namespace Caelus{
             atmoConsts.SunPos = frameData.sunRenderPos;                       atmoConsts.E = GetBrightnessFromWorldPos(body.worldPosition, frameData.exposure);
             atmoConsts.camera = {camera.GetPitch(), camera.GetYaw()};
             atmoConsts.res = {static_cast<float>(frameData.res[0]), static_cast<float>(frameData.res[1])};
+            atmoConsts.cameraUp = camera.GetUp();
             atmoConsts.indx = body.atmosphereResourseIndex;
 
             m_renderer.DrawFullScreenShader(m_shader, &atmoConsts, m_opticalDepthTextures[body.atmosphereResourseIndex], m_multiScatterTextures[body.atmosphereResourseIndex]);

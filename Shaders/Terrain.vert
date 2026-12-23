@@ -65,8 +65,10 @@ void main(){
     vec3 cubePos = N[pc.face] + faceUV.x * U[pc.face] + faceUV.y * V[pc.face];
     vec3 unitSpherePos = normalize(cubePos);
 
-    vec2 faceUVOffsetU = pc.corner + vec2(inPosition.x + 1.0 / 32.0, inPosition.z) * pc.size;
-    vec2 faceUVOffsetV = pc.corner + vec2(inPosition.x, inPosition.z + 1.0 / 32.0) * pc.size;
+    float stepUV = max(pc.size / 32.0, 3.1415926535 / float(textureSize(heightMap, 0).x));
+    
+    vec2 faceUVOffsetU = faceUV + vec2(stepUV, 0.0);
+    vec2 faceUVOffsetV = faceUV + vec2(0.0, stepUV);
 
     vec3 cubePosOffsetU = N[pc.face] + faceUVOffsetU.x * U[pc.face] + faceUVOffsetU.y * V[pc.face];
     vec3 cubePosOffsetV = N[pc.face] + faceUVOffsetV.x * U[pc.face] + faceUVOffsetV.y * V[pc.face];

@@ -16,6 +16,7 @@ namespace Caelus {
         [[nodiscard]] float& GetPitch() { return m_pitch; } ;
         [[nodiscard]] float& GetYaw() { return m_yaw; } ;
         [[nodiscard]] float& GetFov() { return m_fov; } ;
+        [[nodiscard]] Math::Vector3& GetUp() { return m_up; } ;
 
         void LookAround(float deltaX, float deltaY);
         Math::Vector3 GetForward() const;
@@ -23,9 +24,12 @@ namespace Caelus {
         double& GetDistance() { return m_distance; }
         void SetDistance(const double distance) { m_distance = distance; }
         float GetFov() const { return m_fov; }
+        
+        void SetUp(Math::Vector3 up) { m_up = up; }
 
     private:
         Math::WorldPos m_position{};
+        Math::Vector3 m_up{0, 1, 0};
         float m_pitch = 0, m_yaw = 0, m_fov = 1.0472; // Default: 1.0472 Cassini 0.0061
         double m_distance = 3.0e7;
     };

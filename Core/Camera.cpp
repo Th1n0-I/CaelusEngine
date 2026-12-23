@@ -22,8 +22,20 @@ namespace Caelus {
     }
 
     Matrix4x4 Camera::GetView() const {
-        return ::rotateX(-m_pitch) *
-            ::rotateY(-m_yaw);
+        Vector3 east = normalize(cross({0, 1, 0}, m_up));
+        Vector3 north = normalize(cross(m_up, east));
+        
+        Math::Matrix4x4 worldToLocal = identity();
+        const float e[3] = {east.x, east.y, east.z};
+        const float n[3] = {north.x, north.y, north.z};
+        const float u[3] = {m_up.x, m_up.y, m_up.z};
+        for (int c = 0; c < 3; c++) {
+            worldToLocal.m[c][0] = e[c];
+            worldToLocal.m[c][1] = u[c];
+            worldToLocal.m[c][2] = -n[c];
+        }
+        
+        return ::rotateX(-m_pitch) * ::rotateY(-m_yaw) * worldToLocal;
     }
 
     void Camera::LookAround(float deltaX, float deltaY) {

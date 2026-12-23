@@ -314,6 +314,8 @@ int main() {
             const double lat = pivotLat * std::numbers::pi / 180.0f;
             const double lon = -pivotLon * std::numbers::pi / 180.0f;
             const WorldPos dir{cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon)};
+            
+            camera.SetUp({.x = (float)dir.x, .y = (float)dir.y, .z = (float)dir.z});
 
             const double pivotRadius = bodies[followIndex].radius + 7000.0;
             camera.Follow(bodies[followIndex].worldPosition + dir * pivotRadius);

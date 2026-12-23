@@ -8,7 +8,7 @@ layout(push_constant) uniform Consts{
     vec3 BodyPosition; float FOV;
     vec3 SunPos; float E;
     vec2 res; vec2 camera;
-    int indx;
+    vec3 cameraUp; int indx;
 } pc;
 
 #include "Eclipse.glsl"
@@ -55,7 +55,13 @@ vec3 getRayDirection(out float rayLength){
     newPos = normalize(newPos);
     
     mat3 mat = rotY(pc.camera.y) * rotX(-pc.camera.x);
-    rayDir = mat * newPos;
+    
+    vec3 east = normalize(cross(vec3(0, 1, 0), pc.cameraUp));
+    vec3 north = cross(pc.cameraUp, east);
+    
+    mat3 localToWorld = mat3(east, pc.cameraUp, -north);
+    
+    rayDir = localToWorld * (mat * newPos);
     
     return rayDir;
 }
@@ -66,7 +72,7 @@ vec2 raySphereIntersect(vec3 rayDir, vec3 rayStart, float sphereRadius){
     vec3 f = rayStart - sphereCenter;
 
     float distToClosest = -dot(f, rayDir);
-    vec3 centerToClosest = (rayDir * distToClosest - sphereCenter);
+    vec3 centerToClosest = f + rayDir * distToClosest;
     float missDistSqr = dot(centerToClosest, centerToClosest);
     float halfChord2 = sphereRadius * sphereRadius - missDistSqr;
 
@@ -141,7 +147,13 @@ void main(){
     } else{
         depth = forwardDistance * rayMagnitute;
     }
-
+    
+    vec2 ground = raySphereIntersect(raydir, vec3(0, 0, 0), currentAtmo.Radius);
+    if (ground.x > 0.0) depth = depth < 0.0 ? ground.x : min(depth, ground.x);
+    
+    if (ground.x > 0.0 && ground.x - depth < 0.1 * currentAtmo.Radius)
+            depth = mix(depth, ground.x, smoothstep(0.08, 0.3, ground.x / currentAtmo.Radius));
+    
     vec2 outerIntersect = raySphereIntersect(raydir, vec3(0, 0, 0), currentAtmo.Radius + currentAtmo.atmosphereHeight);
     vec2 Intersect = getDoubleSphereIntersect(outerIntersect, depth);
     if(Intersect == vec2(0, 0)) return;
@@ -151,8 +163,8 @@ void main(){
     float b = Intersect.y - tc;
     
     int stepCount = 16;
-    
-    int nA = int(stepCount * a / (a + b));
+
+    int nA = a > 0.0 ? clamp(int(ceil(stepCount * a / (a + b))), 1, stepCount - 1) : 0;
     
     float rayLength = Intersect.y - Intersect.x;
     float stepSize = (Intersect.y - Intersect.x) / stepCount;
