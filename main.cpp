@@ -78,7 +78,7 @@ int main() {
     Caelus::BodyPass bodyPass(renderer, bodies);
     Caelus::AtmospherePass atmoPass(renderer, bodies);
     Caelus::TonemapPass tonemapPass(renderer);
-    Caelus::TerrainPass terrainPass(renderer, bodies[3]);
+    Caelus::TerrainPass terrainPass(renderer, bodies);
 
     // The context, whatever that is
     ImGui::CreateContext();
@@ -127,6 +127,7 @@ int main() {
     int followIndex = 3;
     static float pivotLat = 27.99f;
     static float pivotLon = 86.93f;
+    static float pivotAlt = 25000.0f;
     
     // Uniform buffer - data that doesn't change per draw. Used since push constants don't guarantee more than 128 bytes of data.
     Caelus::Buffer OccluderBuffer = renderer.createDynamicBuffer(sizeof(Caelus::OccluderConstants), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
@@ -239,6 +240,7 @@ int main() {
                 ImGui::DragFloat("Exposure", &EV, 0.01f);
                 ImGui::SliderFloat("pivotLat", &pivotLat, -90.0f, 90.0f);
                 ImGui::SliderFloat("pivotLon", &pivotLon, -180.0f, 180.0f);
+                ImGui::SliderFloat("PivotAlt", &pivotAlt, 0.0f, 50000.0f);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Simulation")) {
@@ -317,7 +319,7 @@ int main() {
             
             camera.SetUp({.x = (float)dir.x, .y = (float)dir.y, .z = (float)dir.z});
 
-            const double pivotRadius = bodies[followIndex].radius + 7000.0;
+            const double pivotRadius = bodies[followIndex].radius + pivotAlt;
             camera.Follow(bodies[followIndex].worldPosition + dir * pivotRadius);
         }
         const float aspect = static_cast<float>(renderer.swapChain().extent.width)
@@ -394,7 +396,7 @@ int main() {
         memcpy(OccluderBuffer.mapped, &occluderConstants, sizeof(Caelus::OccluderConstants));
         
         bodyPass.record(cmd, bodies, frameData, atmoPass.groundTransmittanceTextures(), starLuminance, time);
-        terrainPass.record(cmd, bodies[3], frameData, bodyPass.bodyTextures(), atmoPass.groundTransmittanceTextures(), drawTerrainAsWireframe);
+        terrainPass.record(cmd, bodies, frameData, bodyPass.bodyTextures(), atmoPass.groundTransmittanceTextures(), drawTerrainAsWireframe);
         orbitPass.record(cmd, frameData);
 
         renderer.endGeometry(); 

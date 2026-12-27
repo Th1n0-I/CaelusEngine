@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 project(CaelusEngine LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 find_package(Vulkan REQUIRED)
 
 include(FetchContent)
@@ -17,7 +18,7 @@ FetchContent_MakeAvailable(imgui)
 FetchContent_Declare(tracy
         GIT_REPOSITORY https://github.com/wolfpld/tracy.git
         GIT_TAG v0.15.0)
-        set(TRACY_ENABLE ON CACHE BOOL "Enable Tracy profiling" FORCE)
+        set(TRACY_ENABLE OFF CACHE BOOL "Enable Tracy profiling" FORCE)
 FetchContent_MakeAvailable(tracy)
 
 FetchContent_Declare(stb
@@ -112,4 +113,7 @@ add_shader(CaelusEngine Tonemap.frag)
 add_shader(CaelusEngine Terrain.vert)
 add_shader(CaelusEngine Terrain.frag)
 
-target_compile_definitions(CaelusEngine PRIVATE ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets" GLFW_INCLUDE_VULKAN)
+target_compile_definitions(CaelusEngine PRIVATE ASSETS_DIR="Assets" GLFW_INCLUDE_VULKAN)
+
+add_custom_command(TARGET CaelusEngine POST_BUILD
+COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${CMAKE_SOURCE_DIR}/Assets $<TARGET_FILE_DIR:CaelusEngine>/Assets)

@@ -86,7 +86,7 @@ void main(){
     vec3 adjustedPosOffsetV = unitSpherePosOffsetV + heightOffsetV * unitSpherePosOffsetV / pc.bodyPosRadius.w;
 
     vec3 normal = cross(adjustedPosOffsetU - adjustedPos, adjustedPosOffsetV - adjustedPos);
-
+    
     gl_Position = pc.matrix * (vec4(adjustedPos, 1.0));
     fragNormal = normal;
     fragPos = adjustedPos;

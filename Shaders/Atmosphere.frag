@@ -151,8 +151,8 @@ void main(){
     vec2 ground = raySphereIntersect(raydir, vec3(0, 0, 0), currentAtmo.Radius);
     if (ground.x > 0.0) depth = depth < 0.0 ? ground.x : min(depth, ground.x);
     
-    if (ground.x > 0.0 && ground.x - depth < 0.1 * currentAtmo.Radius)
-            depth = mix(depth, ground.x, smoothstep(0.08, 0.3, ground.x / currentAtmo.Radius));
+    //if (ground.x > 0.0 && ground.x - depth < 0.1 * currentAtmo.Radius)
+    //        depth = mix(depth, ground.x, smoothstep(0.08, 0.3, ground.x / currentAtmo.Radius));
     
     vec2 outerIntersect = raySphereIntersect(raydir, vec3(0, 0, 0), currentAtmo.Radius + currentAtmo.atmosphereHeight);
     vec2 Intersect = getDoubleSphereIntersect(outerIntersect, depth);

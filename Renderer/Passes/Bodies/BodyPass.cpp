@@ -97,8 +97,8 @@ namespace Caelus
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
         
             for (int b = 0; b < bodies.size(); b++) {
-                if (b == 3) continue;
                 const auto& body = bodies[b];
+                if (body.terrainParams.has_value()) continue;
                 const Vector3 renderPos = toRenderSpace(body.worldPosition, frameData.camPos);
                 const float r = body.radius;
 

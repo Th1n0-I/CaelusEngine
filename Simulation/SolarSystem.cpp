@@ -137,6 +137,11 @@ namespace Caelus {
             .mieBeta = {2.2e-5, 1.9e-5, 1.45e-5},
             .mieAbsorption = {0.07e-5, 0.35e-5, 0.8e-5},
         };
+        mars.terrainParams = {
+            .heightMapPath = ASSETS_DIR "/Textures/mars_height.pgm",
+            .minHeight = -32768,
+            .maxHeight = 32767,
+        };
 
         // ---- index 8
         Caelus::Body jupiter;

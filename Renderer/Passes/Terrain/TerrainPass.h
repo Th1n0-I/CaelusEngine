@@ -22,15 +22,21 @@ namespace Caelus
         Math::Vector2 heightRange;
         Math::Vector2 padding;
     };
+    
+    struct Terrain {
+        int bodyIndex;
+        Textures::Texture heightMap;
+        QuadTree tree;
+    };
 
     class TerrainPass
     {
     public:
         TerrainPass() = delete;
 
-        explicit TerrainPass(Renderer& renderer, Body& body);
+        explicit TerrainPass(Renderer& renderer, std::vector<Body>& bodies);
         void update();
-        void record(VkCommandBuffer& cmd, const Body& body, const FrameData& frameData, const std::vector<Textures::Texture>& bodyTextures, const std::vector<Textures::Texture>& groundLUTs, bool wireFrame = false);
+        void record(VkCommandBuffer& cmd, const std::vector<Body>& bodies, const FrameData& frameData, const std::vector<Textures::Texture>& bodyTextures, const std::vector<Textures::Texture>& groundLUTs, bool wireFrame = false);
         void destroy();
     private:
         Renderer& m_renderer;
@@ -42,9 +48,9 @@ namespace Caelus
         VkPipeline m_wireframePipeline;
         VkPipelineLayout m_wireframePipelineLayout;
         
-        Textures::Texture m_heightMap;
+        
 
-        QuadTree m_tree;
+        std::vector<Terrain> m_terrains;
     };
 } // Caelus
 

@@ -26,6 +26,8 @@ mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1,0,0,  0,c,s,  0
 mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c,0,-s, 0,1,0,  s,0,c); }
 
 void main(){
+    vec3 renderPos = pc.bodyPosRadius.xyz + fragPos * pc.bodyPosRadius.w;
+
     vec3 normal = normalize(fragNormal);
     vec2 uv = uvFromDirection(normalize(fragPos));
 
@@ -38,5 +40,5 @@ void main(){
     vec3 T = texture(atmoTransmittanceLUT, vec2(dot(normal, toSun) * 0.5 + 0.5, 0.5)).rgb;
 
     float t = max(dot(normal, toSun), 0.0);
-    outColor = vec4(baseCol * pc.sunPosE.w * t / 3.1415926535 * T * getEclipseShadowAmount(fragPos), 1.0);
+    outColor = vec4(baseCol * pc.sunPosE.w * t / 3.1415926535 * T * getEclipseShadowAmount(renderPos), 1.0);
 }
