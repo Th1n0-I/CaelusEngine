@@ -58,22 +58,26 @@ namespace Caelus{
         for (auto& tex : m_opticalDepthTextures) m_renderer.destroyTexture(tex);
         for (auto& tex : m_groundTransmittanceTextures) m_renderer.destroyTexture(tex);
         for (auto& tex : m_multiScatterTextures) m_renderer.destroyTexture(tex);
+        for (auto& tex : m_skyIrradianceTextures) m_renderer.destroyTexture(tex);
 
         m_opticalDepthTextures.clear();
         m_multiScatterTextures.clear();
         m_groundTransmittanceTextures.clear();
+        m_skyIrradianceTextures.clear();
 
         AtmoUboConsts consts{};
 
         for (auto& body : bodies) {
             if (!body.atmosphereParams) continue;
-            auto ODTex = Caelus::generateODLUT(256, 512, body.atmosphereParams.value(), m_renderer);
-            auto msTex = Caelus::generateMultiScatterLUT(64, 64, body.atmosphereParams.value(), m_renderer);
-            auto groundTex = Caelus::generateGroundTransmittanceLUT(256, body.atmosphereParams.value(), m_renderer);
+            auto ODTex = generateODLUT(256, 512, body.atmosphereParams.value(), m_renderer);
+            auto msTex = generateMultiScatterLUT(64, 64, body.atmosphereParams.value(), m_renderer);
+            auto groundTex = generateGroundTransmittanceLUT(256, body.atmosphereParams.value(), m_renderer);
+            auto irradianceTex = generateSkyIrradianceLUT(256, body.atmosphereParams.value(), m_renderer);
             body.atmosphereResourseIndex = m_opticalDepthTextures.size();
             m_opticalDepthTextures.push_back(ODTex);
             m_multiScatterTextures.push_back(msTex);
             m_groundTransmittanceTextures.push_back(groundTex);
+            m_skyIrradianceTextures.push_back(irradianceTex);
 
             const auto& atmo = body.atmosphereParams.value();
 
@@ -127,6 +131,7 @@ namespace Caelus{
         for (auto& tex : m_opticalDepthTextures) m_renderer.destroyTexture(tex);
         for (auto& tex : m_multiScatterTextures) m_renderer.destroyTexture(tex);
         for (auto& tex : m_groundTransmittanceTextures) m_renderer.destroyTexture(tex);
+        for (auto& tex : m_skyIrradianceTextures) m_renderer.destroyTexture(tex);
 
         m_renderer.destroyBuffer(m_dynamicBuffer);
 

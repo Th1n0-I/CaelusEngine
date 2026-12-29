@@ -35,8 +35,7 @@ namespace Caelus
         TerrainPass() = delete;
 
         explicit TerrainPass(Renderer& renderer, std::vector<Body>& bodies);
-        void update();
-        void record(VkCommandBuffer& cmd, const std::vector<Body>& bodies, const FrameData& frameData, const std::vector<Textures::Texture>& bodyTextures, const std::vector<Textures::Texture>& groundLUTs, bool wireFrame = false);
+        void record(VkCommandBuffer& cmd, const std::vector<Body>& bodies, const FrameData& frameData, const std::vector<Textures::Texture>& bodyTextures, const std::vector<Textures::Texture>& groundLUTs, const std::vector<Textures::Texture>& skyLUTs, bool wireFrame = false);
         void destroy();
     private:
         Renderer& m_renderer;

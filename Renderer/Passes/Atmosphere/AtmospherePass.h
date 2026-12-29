@@ -23,6 +23,7 @@ namespace Caelus
 
         [[nodiscard]] UniformBuffer& uniformBuffer() {return m_uniformBuffer;};
         [[nodiscard]] std::vector<Textures::Texture>& groundTransmittanceTextures() {return m_groundTransmittanceTextures;};
+        [[nodiscard]] std::vector<Textures::Texture>& skyIrradianceTextures() {return m_skyIrradianceTextures;};
     private:
         Renderer& m_renderer;
         FullScreenShader m_shader;
@@ -33,6 +34,7 @@ namespace Caelus
         std::vector<Textures::Texture> m_opticalDepthTextures;
         std::vector<Textures::Texture> m_multiScatterTextures;
         std::vector<Textures::Texture> m_groundTransmittanceTextures;
+        std::vector<Textures::Texture> m_skyIrradianceTextures;
     };
 }
 

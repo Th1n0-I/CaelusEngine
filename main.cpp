@@ -396,7 +396,7 @@ int main() {
         memcpy(OccluderBuffer.mapped, &occluderConstants, sizeof(Caelus::OccluderConstants));
         
         bodyPass.record(cmd, bodies, frameData, atmoPass.groundTransmittanceTextures(), starLuminance, time);
-        terrainPass.record(cmd, bodies, frameData, bodyPass.bodyTextures(), atmoPass.groundTransmittanceTextures(), drawTerrainAsWireframe);
+        terrainPass.record(cmd, bodies, frameData, bodyPass.bodyTextures(), atmoPass.groundTransmittanceTextures(), atmoPass.skyIrradianceTextures(), drawTerrainAsWireframe);
         orbitPass.record(cmd, frameData);
 
         renderer.endGeometry(); 

@@ -106,8 +106,9 @@ namespace Caelus {
             .ozoneAbsorption = { 0.650e-6, 1.881e-6, 0.085e-6 }
         };
         earth.terrainParams = {
-            .heightMapPath =  ASSETS_DIR "/Textures/earth_height.jpg",
-            .maxHeight = 6400,
+            .heightMapPath = ASSETS_DIR "/Textures/earth_height.pgm",
+            .minHeight = -32768,
+            .maxHeight = 32767,
         };
 
         // ---- index 5
@@ -227,6 +228,11 @@ namespace Caelus {
         // Tidally locked: one spin per orbit. Uses the same period formula as the orbit
         // (2*pi*sqrt(a^3/mu) with Earth's mu), so it stays locked exactly in the sim.
         moon.rotationalPeriod = 2.0 * std::numbers::pi * std::sqrt(std::pow(384400.0 * km, 3) / (398600.4418 * km3));
+        moon.terrainParams = {
+            .heightMapPath = ASSETS_DIR "/Textures/moon_height.pgm",
+            .minHeight = -16384.0f,
+            .maxHeight = 16383.5f,
+        };
 
 
         // ---- index 6

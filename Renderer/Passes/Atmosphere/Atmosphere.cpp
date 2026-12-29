@@ -304,4 +304,33 @@ namespace Caelus {
 
         return valuesChanged;
     }
+    
+    Textures::Texture generateSkyIrradianceLUT(int width, AtmosphereParams& params, Renderer& renderer) {
+        std::vector<float> data(width * 4);
+        for (int w = 0; w < width; w++) {
+            float sunCos = (w + 0.5) / width * 2 - 1;
+            Vector3 sum{};
+            
+            for (int band = 0; band < 8; band++) {
+                for (int ring = 0; ring < 8; ring++) {
+                    const float angle = ((static_cast<float>(ring) + 0.5f) * (1.0f / 8)) * 2.0f * static_cast<float>(std::numbers::pi);
+                    float y = 1 - static_cast<float>(band) / 8;
+                    float flat = sqrtf(1.0f - y * y);
+                    auto direction = Vector3(cosf(angle) * flat, y, sinf(angle) * flat);
+                    
+                    const auto lightFromDir = getRayScatter(0.0f, sunCos, direction, params).secondBounce;
+                    sum += lightFromDir * direction.y;
+                }
+            }
+            
+            sum = sum * (2.0f * static_cast<float>(std::numbers::pi) / 64.0f);
+            
+            data[w * 4] = sum.x;
+            data[w * 4 + 1] = sum.y;
+            data[w * 4 + 2] = sum.z;
+            data[w * 4 + 3] = 1.0f;
+        }
+        
+        return renderer.createTexture(data.data(), width, 1, VK_FORMAT_R32G32B32A32_SFLOAT, 16, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+    }
 } // Caelus
